@@ -20,18 +20,23 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   const mount = document.getElementById(mountId);
   mount.style.position = 'relative';
 
-  // HUD ve Mobil Ergonomik Kontrol Butonları
+  // HUD ve Sol El Hareket / Sağ El Savurma Düzeni
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:absolute; inset:0; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:14px; z-index:10;';
+  overlay.style.cssText = 'position:absolute; inset:0; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:14px 18px; z-index:10; touch-action:none;';
   overlay.innerHTML = `
     <div style="display:flex; justify-content:space-between; font-weight:bold; text-shadow:1px 1px 4px #000; font-size:0.95rem;">
       <span id="bb-score">Skor: 0 | Kalan Blok: 28</span>
-      <span style="color:#ffd700;">⚔️ Kılıçla Topu Savur!</span>
+      <span style="color:#ffd700;">👈 Sol El: Hareket • 👉 Sağ El: Kılıç Savur</span>
     </div>
     <div style="display:flex; justify-content:space-between; align-items:flex-end; pointer-events:auto; padding-bottom:6px;">
-      <button id="bb-left" style="width:88px; height:64px; border-radius:14px; background:rgba(255,255,255,0.18); border:2px solid #00f3ff; color:#fff; font-weight:bold; font-size:1.1rem; touch-action:none;">◀ SOL</button>
-      <button id="bb-swing" style="width:110px; height:64px; border-radius:14px; background:rgba(239,68,68,0.75); border:2px solid #ffd700; color:#fff; font-weight:bold; font-size:0.95rem; touch-action:none;">⚔️ SAVUR</button>
-      <button id="bb-right" style="width:88px; height:64px; border-radius:14px; background:rgba(255,255,255,0.18); border:2px solid #00f3ff; color:#fff; font-weight:bold; font-size:1.1rem; touch-action:none;">SAĞ ▶</button>
+      <!-- SOL EL: Sadece Sağa-Sola Hareket Pedleri -->
+      <div style="display:flex; gap:10px;">
+        <button id="bb-left" style="width:92px; height:68px; border-radius:16px; background:rgba(255,255,255,0.18); border:2px solid #00f3ff; color:#fff; font-weight:bold; font-size:1.15rem; touch-action:none;">◀ SOL</button>
+        <button id="bb-right" style="width:92px; height:68px; border-radius:16px; background:rgba(255,255,255,0.18); border:2px solid #00f3ff; color:#fff; font-weight:bold; font-size:1.15rem; touch-action:none;">SAĞ ▶</button>
+      </div>
+
+      <!-- SAĞ EL: Sadece Kılıç / Asa Savurma Butonu -->
+      <button id="bb-swing" style="width:124px; height:76px; border-radius:20px; background:radial-gradient(circle, #ef4444, #991b1b); border:3px solid #ffd700; color:#fff; font-weight:bold; font-size:1.05rem; box-shadow:0 0 18px rgba(239,68,68,0.65); touch-action:none;">⚔️ SAVUR</button>
     </div>
   `;
   mount.appendChild(overlay);
@@ -48,6 +53,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(width, height);
+  renderer.domElement.style.touchAction = 'none';
   mount.appendChild(renderer.domElement);
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.85));
@@ -129,28 +135,108 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     }
   }
 
-  // Klavye, Dokunmatik Buton ve Ekranda Sürükleme Kontrolleri
+  // =========================================================================
+  // SOL EL HAREKET / SAĞ EL SAVURMA (BAĞIMSIZ MULTI-TOUCH KONTROLÜ)
+  // =========================================================================
   const hitRange = hasOverdrive ? 2.5 : 1.75;
   let moveDir = 0;
+  let leftTouchId = null;
+  let lastLeftX = 0;
   const keys = {};
-  window.addEventListener('keydown', (e) => { keys[e.code] = true; });
+
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'Space') { sound.playLaser(); triggerSwordSwing(); }
+  });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-  document.getElementById('bb-left').onpointerdown = () => moveDir = -1;
-  document.getElementById('bb-left').onpointerup = () => moveDir = 0;
-  document.getElementById('bb-left').onpointerout = () => moveDir = 0;
-  document.getElementById('bb-right').onpointerdown = () => moveDir = 1;
-  document.getElementById('bb-right').onpointerup = () => moveDir = 0;
-  document.getElementById('bb-right').onpointerout = () => moveDir = 0;
-  document.getElementById('bb-swing').onpointerdown = () => { sound.playLaser(); triggerSwordSwing(); };
+  const btnLeft = document.getElementById('bb-left');
+  const btnRight = document.getElementById('bb-right');
+  const btnSwing = document.getElementById('bb-swing');
 
-  function moveHeroByPointer(clientX) {
+  // Sol & Sağ Yön Butonları (Touch + Mouse)
+  btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); moveDir = -1; }, { passive: false });
+  btnLeft.addEventListener('touchend', (e) => { e.preventDefault(); if (moveDir === -1) moveDir = 0; });
+  btnLeft.addEventListener('mousedown', (e) => { e.stopPropagation(); moveDir = -1; });
+  btnLeft.addEventListener('mouseup', () => { if (moveDir === -1) moveDir = 0; });
+  btnLeft.addEventListener('mouseleave', () => { if (moveDir === -1) moveDir = 0; });
+
+  btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); moveDir = 1; }, { passive: false });
+  btnRight.addEventListener('touchend', (e) => { e.preventDefault(); if (moveDir === 1) moveDir = 0; });
+  btnRight.addEventListener('mousedown', (e) => { e.stopPropagation(); moveDir = 1; });
+  btnRight.addEventListener('mouseup', () => { if (moveDir === 1) moveDir = 0; });
+  btnRight.addEventListener('mouseleave', () => { if (moveDir === 1) moveDir = 0; });
+
+  // Sağ El Savur Butonu (Sadece kılıç savurur, karakterin yerini değiştirmez!)
+  btnSwing.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    sound.playLaser();
+    triggerSwordSwing();
+  }, { passive: false });
+  btnSwing.addEventListener('mousedown', (e) => {
+    e.stopPropagation();
+    sound.playLaser();
+    triggerSwordSwing();
+  });
+
+  // Ekranın Sol Yarısına Dokunma -> Sadece Sağa-Sola Kaydırır
+  // Ekranın Sağ Yarısına Dokunma -> Sadece Kılıç Savurur!
+  renderer.domElement.addEventListener('touchstart', (e) => {
+    e.preventDefault();
     const rect = renderer.domElement.getBoundingClientRect();
-    const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const midX = rect.left + rect.width / 2;
+
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.clientX < midX) {
+        // Sol ekran dokunuşu: hareket parmağı olarak kilitle
+        if (leftTouchId === null) {
+          leftTouchId = t.identifier;
+          lastLeftX = t.clientX;
+        }
+      } else {
+        // Sağ ekran dokunuşu: sadece kılıç savur
+        sound.playLaser();
+        triggerSwordSwing();
+      }
+    }
+  }, { passive: false });
+
+  window.addEventListener('touchmove', (e) => {
+    if (leftTouchId === null) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === leftTouchId) {
+        const dx = t.clientX - lastLeftX;
+        lastLeftX = t.clientX;
+        const worldDelta = (dx / rect.width) * 16;
+        hero.position.x = THREE.MathUtils.clamp(hero.position.x + worldDelta, -6.8, 6.8);
+      }
+    }
+  }, { passive: false });
+
+  const endLeftTouch = (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === leftTouchId) {
+        leftTouchId = null;
+      }
+    }
+  };
+  window.addEventListener('touchend', endLeftTouch);
+  window.addEventListener('touchcancel', endLeftTouch);
+
+  // Masaüstü Fare Desteği: Fare hareketi karakteri yürütür, sol tık kılıç savurur
+  renderer.domElement.addEventListener('mousemove', (e) => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     hero.position.x = THREE.MathUtils.clamp(nx * 7.2, -6.8, 6.8);
-  }
-  renderer.domElement.addEventListener('pointermove', (e) => moveHeroByPointer(e.clientX));
-  renderer.domElement.addEventListener('pointerdown', (e) => { moveHeroByPointer(e.clientX); triggerSwordSwing(); });
+  });
+  renderer.domElement.addEventListener('mousedown', () => {
+    sound.playLaser();
+    triggerSwordSwing();
+  });
 
   let score = 0, hitCounter = 0, isGameOver = false, animId, tick = 0;
 
@@ -159,9 +245,9 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     animId = requestAnimationFrame(animate);
     tick += 0.08;
 
-    let vx = moveDir * 0.22;
-    if (keys['ArrowLeft'] || keys['KeyA']) vx -= 0.22;
-    if (keys['ArrowRight'] || keys['KeyD']) vx += 0.22;
+    let vx = moveDir * 0.24;
+    if (keys['ArrowLeft'] || keys['KeyA']) vx -= 0.24;
+    if (keys['ArrowRight'] || keys['KeyD']) vx += 0.24;
     hero.position.x = THREE.MathUtils.clamp(hero.position.x + vx, -6.8, 6.8);
 
     hero.userData.auraRing.rotation.z += 0.04;
