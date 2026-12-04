@@ -30,10 +30,10 @@ export function startRunJump(mountId, state, onGameEnd) {
     </div>
     <div style="display:flex; justify-content:space-between; pointer-events:auto;">
       <div style="display:flex; gap:10px;">
-        <button id="rj-left" style="padding:10px 16px; border-radius:8px; background:rgba(255,255,255,0.2); color:#fff; border:1px solid #fff; font-weight:bold;">◀ GERİ</button>
-        <button id="rj-right" style="padding:10px 16px; border-radius:8px; background:rgba(255,255,255,0.2); color:#fff; border:1px solid #fff; font-weight:bold;">İLERİ ▶</button>
+        <button id="rj-left" style="width:86px; height:62px; border-radius:14px; background:rgba(255,255,255,0.22); font-size:1rem; color:#fff; border:1px solid #fff; font-weight:bold;">◀ GERİ</button>
+        <button id="rj-right" style="width:86px; height:62px; border-radius:14px; background:rgba(255,255,255,0.22); font-size:1rem; color:#fff; border:1px solid #fff; font-weight:bold;">İLERİ ▶</button>
       </div>
-      <button id="rj-jump" style="padding:10px 22px; border-radius:8px; background:${era.accent}; color:#fff; border:1px solid #fff; font-weight:bold;">▲ ZIPLA</button>
+      <button id="rj-jump" style="width:115px; height:64px; border-radius:14px; font-size:1.05rem; background:${era.accent}; color:#fff; border:1px solid #fff; font-weight:bold;">▲ ZIPLA</button>
     </div>
   `;
   mount.appendChild(overlay);
@@ -285,7 +285,7 @@ export function startRunJump(mountId, state, onGameEnd) {
 
     const endBox = document.createElement('div');
     endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.9); border:2px solid #00f3ff; padding:25px 40px; border-radius:14px; text-align:center; color:#ffd700; font-size:20px; font-weight:bold; z-index:20;';
-    endBox.innerHTML = `🏃‍♂️ BOYUT KOŞUSU BİTTİ!<br/><br/>Skor: ${Math.floor(score)}<br/>Kazanılan Altın: +${earnedGold} 🪙`;
+    endBox.style.pointerEvents = "auto"; endBox.innerHTML = `🏃‍♂️ BOYUT KOŞUSU BİTTİ!<br/><br/>Skor: ${Math.floor(score)} | Altın: +${earnedGold} 🪙<div style="display:flex; gap:10px; justify-content:center; margin-top:16px;"><button onclick="document.getElementById('btn-restart-game').click()" style="padding:10px 18px; border-radius:8px; background:#f59e0b; color:#000; border:none; font-weight:bold; cursor:pointer;">🔄 Tekrar Oyna</button><button onclick="document.getElementById('btn-back-lobby').click()" style="padding:10px 18px; border-radius:8px; background:#ef4444; color:#fff; border:none; font-weight:bold; cursor:pointer;">🚪 Çıkış</button></div>`;
     mount.appendChild(endBox);
 
     onGameEnd(earnedGold);

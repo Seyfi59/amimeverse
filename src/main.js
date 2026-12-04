@@ -1,6 +1,6 @@
 ﻿import { ERAS, DIFFICULTIES } from './themes/eras.js';
-import { sound } from './audio/soundEngine.js';
 import { CHARACTERS, BOOSTS } from './characters/animeRoster.js';
+import { sound } from './audio/soundEngine.js';
 import { startBlockBreaker } from './games/blockBreaker.js';
 import { startRunJump } from './games/runJump.js';
 import { startFpsArena } from './games/fpsArena.js';
@@ -19,11 +19,11 @@ const state = JSON.parse(localStorage.getItem('animeverse_save')) || {
 if (!ERAS[state.selectedEra]) state.selectedEra = 'ancient';
 
 let activeGameDestroyer = null;
+let currentGameId = null;
 
 function saveState() {
   localStorage.setItem('animeverse_save', JSON.stringify(state));
-  document.getElementById('btn-sound-toggle').onclick = (e) => { const isMuted = sound.toggleMute(); e.target.textContent = isMuted ? '🔇 Ses Kapalı' : '🔊 Ses Açık'; };
-renderUI();
+  renderUI();
 }
 
 const nameInput = document.getElementById('player-name-input');
@@ -58,7 +58,7 @@ function renderUI() {
   topBadge.style.borderColor = activeChar.auraColor;
   topBadge.innerHTML = `
     <div class="portrait-wrap-sm" style="--char-aura:${activeChar.auraColor}">${activeChar.svg}</div>
-    <strong style="font-size:0.9rem;">${activeChar.name.split(' - ')[0]}</strong>
+    <strong style="font-size:0.85rem;">${activeChar.name.split(' - ')[0]}</strong>
   `;
 
   document.body.style.background = currentEra.bgGradient;
@@ -146,68 +146,91 @@ Object.values(DIFFICULTIES).forEach(diff => {
 });
 diffSelect.onchange = (e) => { state.selectedDifficulty = e.target.value; saveState(); };
 
-document.querySelectorAll('.game-card').forEach(card => {
-  card.querySelector('.btn-play').onclick = () => {
-    const gameId = card.dataset.game;
-    const activeChar = CHARACTERS.find(c => c.id === state.selectedChar) || CHARACTERS[0];
+// OYUNU TAM EKRAN BAŞLATMA VE YENİDEN BAŞLATMA FONKSİYONU
+function launchGame(gameId) {
+  currentGameId = gameId;
+  const activeChar = CHARACTERS.find(c => c.id === state.selectedChar) || CHARACTERS[0];
 
-    document.getElementById('lobby-screen').classList.add('hidden');
-    document.getElementById('game-container').classList.remove('hidden');
+  document.body.classList.add('in-game-lock');
+  document.getElementById('main-header').classList.add('hidden');
+  document.getElementById('lobby-screen').classList.add('hidden');
+  const container = document.getElementById('game-container');
+  container.classList.remove('hidden');
 
-    // Oyun İçi HUD Karakter Portresi ve Yetenek Göstergesi
-    const hudChar = document.getElementById('hud-char-display');
-    hudChar.style.borderColor = activeChar.auraColor;
-    hudChar.innerHTML = `
-      <div class="portrait-wrap-sm" style="--char-aura:${activeChar.auraColor}">${activeChar.svg}</div>
-      <div style="line-height:1.15;">
-        <strong style="font-size:0.85rem; color:${activeChar.auraColor}">${activeChar.name.split(' - ')[0]}</strong><br/>
-        <small style="font-size:0.72rem; color:#cbd5e1;">${activeChar.bonusStat.toUpperCase()} AKTİF</small>
-      </div>
-    `;
+  // Destekleyen tarayıcılarda (Android Chrome, PC vb.) otomatik gerçek tam ekran iste
+  if (!document.fullscreenElement && container.requestFullscreen) {
+    container.requestFullscreen().catch(() => {});
+  }
 
-    document.getElementById('hud-info').textContent = `${ERAS[state.selectedEra].name} | ${DIFFICULTIES[state.selectedDifficulty].name}`;
-    document.getElementById('hud-boosts').textContent = `Boost: ${state.activeBoosts.length}`;
+  const hudChar = document.getElementById('hud-char-display');
+  hudChar.style.borderColor = activeChar.auraColor;
+  hudChar.innerHTML = `
+    <div class="portrait-wrap-sm" style="--char-aura:${activeChar.auraColor}">${activeChar.svg}</div>
+    <strong style="font-size:0.8rem; color:${activeChar.auraColor}">${activeChar.name.split(' - ')[0]}</strong>
+  `;
 
-    const mount = document.getElementById('canvas-mount');
-    mount.innerHTML = '';
-    if (activeGameDestroyer) activeGameDestroyer();
+  document.getElementById('hud-info').textContent = `${ERAS[state.selectedEra].name} | ${DIFFICULTIES[state.selectedDifficulty].name}`;
+  document.getElementById('hud-boosts').textContent = `Boost: ${state.activeBoosts.length}`;
 
-    const handleReward = async (earnedGold) => {
-      state.gold += earnedGold;
-      saveState();
-      await submitOnlineScore(state.playerName, gameId, ERAS[state.selectedEra].name, earnedGold * 10);
-      renderLeaderboard();
-    };
+  const mount = document.getElementById('canvas-mount');
+  mount.innerHTML = '';
+  if (activeGameDestroyer) activeGameDestroyer();
 
-    if (gameId === 'blockBreaker') {
-      activeGameDestroyer = startBlockBreaker('canvas-mount', state, handleReward);
-    } else if (gameId === 'runJump') {
-      activeGameDestroyer = startRunJump('canvas-mount', state, handleReward);
-    } else if (gameId === 'fpsArena') {
-      activeGameDestroyer = startFpsArena('canvas-mount', state, handleReward);
-    }
+  const handleReward = async (earnedGold) => {
+    state.gold += earnedGold;
+    saveState();
+    await submitOnlineScore(state.playerName, gameId, ERAS[state.selectedEra].name, earnedGold * 10);
+    renderLeaderboard();
   };
+
+  if (gameId === 'blockBreaker') {
+    activeGameDestroyer = startBlockBreaker('canvas-mount', state, handleReward);
+  } else if (gameId === 'runJump') {
+    activeGameDestroyer = startRunJump('canvas-mount', state, handleReward);
+  } else if (gameId === 'fpsArena') {
+    activeGameDestroyer = startFpsArena('canvas-mount', state, handleReward);
+  }
+}
+
+document.querySelectorAll('.game-card').forEach(card => {
+  card.querySelector('.btn-play').onclick = () => launchGame(card.dataset.game);
 });
 
+// Yeniden Başlat Butonu
+document.getElementById('btn-restart-game').onclick = () => {
+  if (currentGameId) launchGame(currentGameId);
+};
+
+// Manuel Tam Ekran Aç/Kapat Butonu
 document.getElementById('btn-fullscreen').onclick = () => {
   const container = document.getElementById('game-container');
-  if (!document.fullscreenElement) {
+  if (!document.fullscreenElement && container.requestFullscreen) {
     container.requestFullscreen().catch(() => {});
-  } else {
+  } else if (document.fullscreenElement && document.exitFullscreen) {
     document.exitFullscreen().catch(() => {});
   }
 };
 
+// Oyundan Çıkış (Lobiye Dön) Butonu
 document.getElementById('btn-back-lobby').onclick = () => {
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
   if (activeGameDestroyer) { activeGameDestroyer(); activeGameDestroyer = null; }
+  currentGameId = null;
+
+  document.body.classList.remove('in-game-lock');
   document.getElementById('game-container').classList.add('hidden');
+  document.getElementById('main-header').classList.remove('hidden');
   document.getElementById('lobby-screen').classList.remove('hidden');
-  document.getElementById('btn-sound-toggle').onclick = (e) => { const isMuted = sound.toggleMute(); e.target.textContent = isMuted ? '🔇 Ses Kapalı' : '🔊 Ses Açık'; };
-renderUI();
+  renderUI();
   renderLeaderboard();
 };
 
-document.getElementById('btn-sound-toggle').onclick = (e) => { const isMuted = sound.toggleMute(); e.target.textContent = isMuted ? '🔇 Ses Kapalı' : '🔊 Ses Açık'; };
+document.getElementById('btn-sound-toggle').onclick = (e) => {
+  const isMuted = sound.toggleMute();
+  e.target.textContent = isMuted ? '🔇 Kapalı' : '🔊 Ses';
+};
+
 renderUI();
 renderLeaderboard();

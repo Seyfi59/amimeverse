@@ -2,17 +2,18 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>AnimeVerse Arcade - Online Oyun Platformu</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
-  <header class="top-bar">
+  <header id="main-header" class="top-bar">
     <div class="logo">⚔️ ANIME<span>VERSE</span> ARCADE</div>
     <div class="wallet">
-      <input type="text" id="player-name-input" placeholder="Oyuncu Adın..." maxlength="16" style="padding:6px 10px; border-radius:8px; border:1px solid #00f3ff; background:#0f1016; color:#fff; width:125px;" />
+      <input type="text" id="player-name-input" placeholder="Oyuncu Adın..." maxlength="16" style="padding:6px 10px; border-radius:8px; border:1px solid #00f3ff; background:#0f1016; color:#fff; width:120px;" />
       <div id="active-char-badge" class="hud-char-box"></div>
-      <button id="btn-sound-toggle" class="hud-btn" style="background:#1e293b; border:1px solid #00f3ff;">🔊 Ses Açık</button><span class="gold-box">🪙 <strong id="gold-count">300</strong></span>
+      <button id="btn-sound-toggle" class="hud-btn" style="background:#1e293b; border:1px solid #00f3ff;">🔊 Ses</button>
+      <span class="gold-box">🪙 <strong id="gold-count">300</strong></span>
     </div>
   </header>
 
@@ -33,20 +34,20 @@
       <div class="game-card" data-game="blockBreaker">
         <div class="game-icon">🧱</div>
         <h3>Rün & Blok Kırma</h3>
-        <p>Çağa özgü blokları parçala, kıvılcım komboları yap.</p>
-        <button class="btn-play">OYNA</button>
+        <p>Kılıçlı anime karakterinle topu savur ve kristalleri kır.</p>
+        <button class="btn-play">TAM EKRAN OYNA</button>
       </div>
       <div class="game-card" data-game="runJump">
         <div class="game-icon">🏃‍♂️</div>
         <h3>Boyut Koşucusu (Run & Jump)</h3>
-        <p>Tuzaklardan zıpla, neon izi bırak ve hayatta kal.</p>
-        <button class="btn-play">OYNA</button>
+        <p>Tuzaklardan zıpla, yaratıkların üstüne atla ve koş.</p>
+        <button class="btn-play">TAM EKRAN OYNA</button>
       </div>
       <div class="game-card" data-game="fpsArena">
-        <div class="game-icon">🎯</div>
-        <h3>3D Boyut Arenası (FPS)</h3>
-        <p>Birinci şahıs kamerasıyla gelen hedefleri parçala.</p>
-        <button class="btn-play">OYNA</button>
+        <div class="game-icon">🦖</div>
+        <h3>3D Dinozor & T-Rex Arenası</h3>
+        <p>Mızrak ve sapanla dinozorları avla, T-Rex Boss'u yen.</p>
+        <button class="btn-play">TAM EKRAN OYNA</button>
       </div>
     </div>
 
@@ -69,13 +70,14 @@
 
   <section id="game-container" class="hidden">
     <div class="game-hud">
-      <div style="display:flex; gap:8px; align-items:center;">
-        <button id="btn-back-lobby" class="hud-btn">⬅ Lobi</button>
+      <div class="hud-actions">
+        <button id="btn-back-lobby" class="hud-btn">🚪 Çıkış</button>
+        <button id="btn-restart-game" class="hud-btn">🔄 Yeniden Başlat</button>
         <button id="btn-fullscreen" class="hud-btn">⛶ Tam Ekran</button>
       </div>
       <div id="hud-char-display" class="hud-char-box"></div>
-      <span id="hud-info" style="font-size:0.85rem;">Oyun Yükleniyor...</span>
-      <span id="hud-boosts" style="font-size:0.85rem; color:#00f3ff;">Boost: 0</span>
+      <span id="hud-info" style="font-size:0.82rem;">Oyun Yükleniyor...</span>
+      <span id="hud-boosts" style="font-size:0.82rem; color:#00f3ff;">Boost: 0</span>
     </div>
     <div id="canvas-mount"></div>
   </section>

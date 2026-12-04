@@ -423,7 +423,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   // Nişan Alma & Ateş Etme
   const mouseNdc = new THREE.Vector2(0, 0);
-  renderer.domElement.addEventListener('pointermove', (e) => {
+  let lastTouchX = null, lastTouchY = null; renderer.domElement.addEventListener('touchstart', (e) => { if (e.touches.length > 0) { lastTouchX = e.touches[0].clientX; lastTouchY = e.touches[0].clientY; } }, { passive: true }); renderer.domElement.addEventListener('touchmove', (e) => { if (!isBossMode && e.touches.length > 0 && lastTouchX !== null) { const dx = e.touches[0].clientX - lastTouchX; const dy = e.touches[0].clientY - lastTouchY; lastTouchX = e.touches[0].clientX; lastTouchY = e.touches[0].clientY; camera.rotation.y = THREE.MathUtils.clamp(camera.rotation.y - dx * 0.0045, -0.85, 0.85); camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - dy * 0.0035, -0.45, 0.45); } }, { passive: true }); renderer.domElement.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return;
     const rect = renderer.domElement.getBoundingClientRect();
     mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -696,7 +696,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
     const endBox = document.createElement('div');
     endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.92); border:2px solid #ffd700; padding:28px 46px; border-radius:14px; text-align:center; color:#ffd700; font-size:22px; font-weight:bold; z-index:20;';
-    endBox.innerHTML = `🦖 ANTİK AV TAMAMLANDI!<br/><br/>Ulaşılan Seviye: ${level}<br/>Skor: ${score}<br/>Kazanılan Altın: +${earnedGold} 🪙`;
+    endBox.style.pointerEvents = "auto"; endBox.innerHTML = `🦖 ANTİK AV TAMAMLANDI!<br/><br/>Seviye: ${level} | Skor: ${score} | Altın: +${earnedGold} 🪙<div style="display:flex; gap:10px; justify-content:center; margin-top:16px;"><button onclick="document.getElementById('btn-restart-game').click()" style="padding:10px 18px; border-radius:8px; background:#f59e0b; color:#000; border:none; font-weight:bold; cursor:pointer;">🔄 Tekrar Oyna</button><button onclick="document.getElementById('btn-back-lobby').click()" style="padding:10px 18px; border-radius:8px; background:#ef4444; color:#fff; border:none; font-weight:bold; cursor:pointer;">🚪 Çıkış</button></div>`;
     mount.appendChild(endBox);
 
     onGameEnd(earnedGold);

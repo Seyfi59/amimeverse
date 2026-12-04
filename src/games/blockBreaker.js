@@ -20,23 +20,28 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   const mount = document.getElementById(mountId);
   mount.style.position = 'relative';
 
+  // HUD ve Mobil Ergonomik Kontrol Butonları
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:14px; z-index:10;';
+  overlay.style.cssText = 'position:absolute; inset:0; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:14px; z-index:10;';
   overlay.innerHTML = `
-    <div style="display:flex; justify-content:space-between; font-weight:bold; text-shadow:1px 1px 4px #000;">
+    <div style="display:flex; justify-content:space-between; font-weight:bold; text-shadow:1px 1px 4px #000; font-size:0.95rem;">
       <span id="bb-score">Skor: 0 | Kalan Blok: 28</span>
-      <span id="bb-status">⚔️ Fare / Parmakla Karakteri Yönet • Kılıçla Topu Savur!</span>
+      <span style="color:#ffd700;">⚔️ Kılıçla Topu Savur!</span>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; pointer-events:auto; padding-bottom:6px;">
+      <button id="bb-left" style="width:88px; height:64px; border-radius:14px; background:rgba(255,255,255,0.18); border:2px solid #00f3ff; color:#fff; font-weight:bold; font-size:1.1rem; touch-action:none;">◀ SOL</button>
+      <button id="bb-swing" style="width:110px; height:64px; border-radius:14px; background:rgba(239,68,68,0.75); border:2px solid #ffd700; color:#fff; font-weight:bold; font-size:0.95rem; touch-action:none;">⚔️ SAVUR</button>
+      <button id="bb-right" style="width:88px; height:64px; border-radius:14px; background:rgba(255,255,255,0.18); border:2px solid #00f3ff; color:#fff; font-weight:bold; font-size:1.1rem; touch-action:none;">SAĞ ▶</button>
     </div>
   `;
   mount.appendChild(overlay);
 
-  const width = 800;
-  const height = 520;
+  const width = 1280;
+  const height = 720;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(era.bgColor);
   scene.fog = new THREE.FogExp2(era.bgColor, 0.022);
 
-  // Perspektif 3D Arena Kamerası (Hafif yukarıdan sahneye bakar)
   const camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 100);
   camera.position.set(0, 12.5, 13.5);
   camera.lookAt(0, 0, -1.5);
@@ -50,7 +55,6 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   dirLight.position.set(6, 16, 10);
   scene.add(dirLight);
 
-  // 3D Arena Zemini ve Neon Yan Duvarlar
   const grid = new THREE.GridHelper(22, 22, era.accent, era.secondary);
   scene.add(grid);
 
@@ -63,23 +67,17 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   topWall.position.set(0, 0.6, -11);
   scene.add(leftWall, rightWall, topWall);
 
-  // Kalkan Bariyeri (Shield boostu varsa)
   let shieldBar = null;
   if (hasShield) {
-    shieldBar = new THREE.Mesh(
-      new THREE.BoxGeometry(16, 0.25, 0.25),
-      new THREE.MeshBasicMaterial({ color: 0x00f3ff, transparent: true, opacity: 0.75 })
-    );
+    shieldBar = new THREE.Mesh(new THREE.BoxGeometry(16, 0.25, 0.25), new THREE.MeshBasicMaterial({ color: 0x00f3ff, transparent: true, opacity: 0.75 }));
     shieldBar.position.set(0, 0.2, 8.6);
     scene.add(shieldBar);
   }
 
-  // Kılıçlı / Asalı 3D Anime Karakteri
   const hero = create3DAnimeCharacter(state.selectedChar, hasOverdrive);
   hero.position.set(0, 0, 7.6);
   scene.add(hero);
 
-  // Kılıç Savurma Yarım Ay Enerji Efekti (Slash Wave)
   const slashArc = new THREE.Mesh(
     new THREE.TorusGeometry(1.45, 0.12, 8, 20, Math.PI),
     new THREE.MeshBasicMaterial({ color: hero.userData.weaponColor, transparent: true, opacity: 0 })
@@ -92,10 +90,8 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   function triggerSwordSwing() {
     swingTimer = 14;
     slashArc.material.opacity = 0.95;
-    slashArc.scale.set(1.2, 1.2, 1.2);
   }
 
-  // Parlayan Enerji Topu
   const ball = new THREE.Mesh(
     new THREE.SphereGeometry(0.42, 16, 16),
     new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: era.accent, emissiveIntensity: 0.9 })
@@ -106,23 +102,14 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   const baseSpeed = 0.145 * diff.speedMult;
   let ballVel = new THREE.Vector3(baseSpeed * 0.75, 0, -baseSpeed);
 
-  // 3D Kristal / Taş Bloklar
   const blocks = [];
   const colors = era.particleColors;
   for (let row = 0; row < 4; row++) {
     for (let col = 0; col < 7; col++) {
       const bx = -6.3 + col * 2.1;
       const bz = -8.8 + row * 1.35;
-      const blockGeo = state.selectedEra === 'ancient'
-        ? new THREE.BoxGeometry(1.75, 0.9, 0.95)
-        : new THREE.CylinderGeometry(0.75, 0.85, 0.9, 6);
-      const blockMat = new THREE.MeshStandardMaterial({
-        color: colors[row % colors.length],
-        emissive: colors[row % colors.length],
-        emissiveIntensity: 0.25,
-        roughness: 0.2,
-        metalness: 0.5
-      });
+      const blockGeo = state.selectedEra === 'ancient' ? new THREE.BoxGeometry(1.75, 0.9, 0.95) : new THREE.CylinderGeometry(0.75, 0.85, 0.9, 6);
+      const blockMat = new THREE.MeshStandardMaterial({ color: colors[row % colors.length], emissive: colors[row % colors.length], emissiveIntensity: 0.25, roughness: 0.2, metalness: 0.5 });
       const block = new THREE.Mesh(blockGeo, blockMat);
       block.position.set(bx, 0.55, bz);
       scene.add(block);
@@ -130,7 +117,6 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     }
   }
 
-  // Patlama Parçacıkları
   const shards = [];
   function spawn3DShards(pos, color) {
     for (let i = 0; i < 10; i++) {
@@ -143,31 +129,41 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     }
   }
 
-  // Fare & Dokunmatik Kontrol ile Karakteri Sağa Sola Hareket Ettirme
-  const hitRange = hasOverdrive ? 2.4 : 1.65;
-  function moveHero(clientX) {
+  // Klavye, Dokunmatik Buton ve Ekranda Sürükleme Kontrolleri
+  const hitRange = hasOverdrive ? 2.5 : 1.75;
+  let moveDir = 0;
+  const keys = {};
+  window.addEventListener('keydown', (e) => { keys[e.code] = true; });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  document.getElementById('bb-left').onpointerdown = () => moveDir = -1;
+  document.getElementById('bb-left').onpointerup = () => moveDir = 0;
+  document.getElementById('bb-left').onpointerout = () => moveDir = 0;
+  document.getElementById('bb-right').onpointerdown = () => moveDir = 1;
+  document.getElementById('bb-right').onpointerup = () => moveDir = 0;
+  document.getElementById('bb-right').onpointerout = () => moveDir = 0;
+  document.getElementById('bb-swing').onpointerdown = () => { sound.playLaser(); triggerSwordSwing(); };
+
+  function moveHeroByPointer(clientX) {
     const rect = renderer.domElement.getBoundingClientRect();
     const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
     hero.position.x = THREE.MathUtils.clamp(nx * 7.2, -6.8, 6.8);
   }
-  renderer.domElement.addEventListener('pointermove', (e) => moveHero(e.clientX));
-  renderer.domElement.addEventListener('pointerdown', (e) => {
-    moveHero(e.clientX);
-    triggerSwordSwing();
-  });
+  renderer.domElement.addEventListener('pointermove', (e) => moveHeroByPointer(e.clientX));
+  renderer.domElement.addEventListener('pointerdown', (e) => { moveHeroByPointer(e.clientX); triggerSwordSwing(); });
 
-  let score = 0;
-  let hitCounter = 0;
-  let isGameOver = false;
-  let animId;
-  let tick = 0;
+  let score = 0, hitCounter = 0, isGameOver = false, animId, tick = 0;
 
   function animate() {
     if (isGameOver) return;
     animId = requestAnimationFrame(animate);
     tick += 0.08;
 
-    // Karakter nefes alma ve kılıç savurma animasyonu
+    let vx = moveDir * 0.22;
+    if (keys['ArrowLeft'] || keys['KeyA']) vx -= 0.22;
+    if (keys['ArrowRight'] || keys['KeyD']) vx += 0.22;
+    hero.position.x = THREE.MathUtils.clamp(hero.position.x + vx, -6.8, 6.8);
+
     hero.userData.auraRing.rotation.z += 0.04;
     hero.userData.cape.rotation.x = 0.25 + Math.sin(tick) * 0.12;
 
@@ -182,29 +178,20 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
       slashArc.material.opacity = 0;
     }
 
-    // Parçacık güncelleme
     for (let i = shards.length - 1; i >= 0; i--) {
       shards[i].position.add(shards[i].userData.vel);
       shards[i].userData.life--;
       if (shards[i].userData.life <= 0) { scene.remove(shards[i]); shards.splice(i, 1); }
     }
 
-    // Top hareketi ve duvar sekmeleri
     ball.position.add(ballVel);
     ball.rotation.x += 0.1;
     ball.rotation.z += 0.1;
 
-    if (ball.position.x <= -7.6 || ball.position.x >= 7.6) {
-      ballVel.x *= -1;
-      sound.playHit(1);
-    }
-    if (ball.position.z <= -10.3) {
-      ballVel.z *= -1;
-      sound.playHit(2);
-    }
+    if (ball.position.x <= -7.6 || ball.position.x >= 7.6) { ballVel.x *= -1; sound.playHit(1); }
+    if (ball.position.z <= -10.3) { ballVel.z *= -1; sound.playHit(2); }
 
-    // Karakterin Kılıç / Asa Savurma Menziliyle Topu Karşılaması
-    if (ballVel.z > 0 && Math.abs(ball.position.z - (hero.position.z - 0.7)) < 0.65) {
+    if (ballVel.z > 0 && Math.abs(ball.position.z - (hero.position.z - 0.7)) < 0.7) {
       const distX = ball.position.x - hero.position.x;
       if (Math.abs(distX) <= hitRange) {
         triggerSwordSwing();
@@ -215,7 +202,6 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
       }
     }
 
-    // Blok Çarpışma Kontrolü
     for (let i = blocks.length - 1; i >= 0; i--) {
       const b = blocks[i];
       b.rotation.y += 0.015;
@@ -228,7 +214,6 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
         sound.playHit(hitCounter % 8);
         score += 15 * diff.rewardMult;
 
-        // Akira Ateş Büyücüsü Pasifi: Her 5 vuruşta ekstra blok yakar
         if (state.selectedChar === 'akira' && hitCounter % 5 === 0 && blocks.length > 0) {
           const extra = blocks.pop();
           spawn3DShards(extra.position, 0xff4500);
@@ -238,15 +223,11 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
         }
 
         document.getElementById('bb-score').textContent = `Skor: ${score} | Kalan Blok: ${blocks.length}`;
-        if (blocks.length === 0) {
-          finish3DBlockBreaker(true);
-          return;
-        }
+        if (blocks.length === 0) { finish3DBlockBreaker(true); return; }
         break;
       }
     }
 
-    // Alt Sınır Kontrolü
     if (ball.position.z > 9.0) {
       if (hasShield) {
         hasShield = false;
@@ -271,17 +252,18 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     if (hasDoubleGold) earnedGold *= 2;
 
     const endBox = document.createElement('div');
-    endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.9); border:2px solid #00f3ff; padding:25px 40px; border-radius:14px; text-align:center; color:#ffd700; font-size:20px; font-weight:bold; z-index:20;';
-    endBox.innerHTML = `${isWin ? '⚔️ ARENA TEMİZLENDİ!' : '💀 TOP KAÇTI!'}<br/><br/>Skor: ${score}<br/>Kazanılan Altın: +${earnedGold} 🪙`;
+    endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.92); border:2px solid #00f3ff; padding:24px 36px; border-radius:16px; text-align:center; color:#ffd700; font-size:19px; font-weight:bold; z-index:30; pointer-events:auto;';
+    endBox.innerHTML = `
+      ${isWin ? '⚔️ ARENA TEMİZLENDİ!' : '💀 TOP KAÇTI!'}<br/><br/>
+      Skor: ${score} | Altın: +${earnedGold} 🪙
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:16px;">
+        <button onclick="document.getElementById('btn-restart-game').click()" style="padding:10px 18px; border-radius:8px; background:#f59e0b; color:#000; border:none; font-weight:bold; cursor:pointer;">🔄 Tekrar Oyna</button>
+        <button onclick="document.getElementById('btn-back-lobby').click()" style="padding:10px 18px; border-radius:8px; background:#ef4444; color:#fff; border:none; font-weight:bold; cursor:pointer;">🚪 Çıkış</button>
+      </div>
+    `;
     mount.appendChild(endBox);
-
     onGameEnd(earnedGold);
   }
 
-  return () => {
-    isGameOver = true;
-    sound.stopMusic();
-    cancelAnimationFrame(animId);
-    renderer.dispose();
-  };
+  return () => { isGameOver = true; sound.stopMusic(); cancelAnimationFrame(animId); renderer.dispose(); };
 }
