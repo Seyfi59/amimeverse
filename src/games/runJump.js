@@ -133,7 +133,7 @@ export function startRunJump(mountId, state, onGameEnd) {
     }
   }, { passive: false });
 
-  window.addEventListener('touchmove', (e) => {
+  document.addEventListener('touchmove', (e) => { if (joyTouchId === null) return;
     for (let i = 0; i < e.changedTouches.length; i++) {
       if (e.changedTouches[i].identifier === joyTouchId) {
         updateJoy(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
@@ -200,7 +200,7 @@ export function startRunJump(mountId, state, onGameEnd) {
     runCycle += 0.22;
     score += 0.25 * diff.rewardMult;
 
-    let vx = joyX * 0.14;
+    let vx = joyX * 0.22;
     if (keys['ArrowLeft'] || keys['KeyA']) vx -= 0.12;
     if (keys['ArrowRight'] || keys['KeyD']) vx += 0.12;
     hero.position.x = THREE.MathUtils.clamp(hero.position.x + vx, -7.2, 5.5);
