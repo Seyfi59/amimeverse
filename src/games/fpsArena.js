@@ -87,7 +87,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(width, height);
-  renderer.shadowMap.enabled = !isPS4;
+  renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -109,14 +109,14 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(90, 110),
-    new THREE.MeshStandardMaterial({ map: textures.groundTex, bumpMap: textures.groundTex, bumpScale: 0.18, roughness: 0.88 })
+    new THREE.MeshStandardMaterial({ map: textures.groundTex, roughness: 0.88 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
   // 2.500 Adet 3D Savana Otu
-  const grassCount = isPS4 ? 300 : 2500;
+  const grassCount = isPS4 ? 250 : 1200;
   const bladeGeo = new THREE.ConeGeometry(0.08, 0.85, 3);
   bladeGeo.translate(0, 0.42, 0);
   const bladeMat = new THREE.MeshStandardMaterial({
@@ -223,8 +223,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
     const dino = new THREE.Group();
     const isRaptor = Math.random() > 0.35;
     const dinoMat = new THREE.MeshStandardMaterial({
-      map: textures.scaleTex, bumpMap: textures.scaleTex, bumpScale: 0.09,
-      color: isRaptor ? 0x8c7355 : 0x6b533b, roughness: 0.6
+      map: textures.scaleTex, color: isRaptor ? 0x8c7355 : 0x6b533b, roughness: 0.6
     });
 
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(isRaptor ? 0.52 : 0.8, isRaptor ? 1.3 : 1.7, 10, 14), dinoMat);
@@ -308,7 +307,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
     bossMesh = new THREE.Group();
     const rexMat = new THREE.MeshStandardMaterial({
-      map: textures.scaleTex, bumpMap: textures.scaleTex, bumpScale: 0.14, color: 0x7c583c, roughness: 0.55
+      map: textures.scaleTex, color: 0x7c583c, roughness: 0.55
     });
 
     const rexBody = new THREE.Mesh(new THREE.CapsuleGeometry(1.5, 3.0, 10, 14), rexMat);
@@ -789,3 +788,4 @@ export function startFpsArena(mountId, state, onGameEnd) {
     renderer.dispose();
   };
 }
+

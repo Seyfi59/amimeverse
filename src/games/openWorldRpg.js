@@ -106,7 +106,7 @@ export function startOpenWorldRpg(mountId, state, onGameEnd) {
   const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 180);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(width, height);
-  renderer.shadowMap.enabled = !isPS4;
+  renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   mount.appendChild(renderer.domElement);
 
@@ -118,7 +118,7 @@ export function startOpenWorldRpg(mountId, state, onGameEnd) {
 
   const worldGround = new THREE.Mesh(
     new THREE.PlaneGeometry(160, 160),
-    new THREE.MeshStandardMaterial({ map: textures.groundTex, bumpMap: textures.groundTex, bumpScale: 0.15, roughness: 0.85 })
+    new THREE.MeshStandardMaterial({ map: textures.groundTex, roughness: 0.85 })
   );
   worldGround.rotation.x = -Math.PI / 2;
   worldGround.receiveShadow = true;
@@ -648,3 +648,4 @@ export function startOpenWorldRpg(mountId, state, onGameEnd) {
     renderer.dispose();
   };
 }
+
