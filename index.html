@@ -1,0 +1,75 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnimeVerse Arcade - Çoklu Evren Oyun Platformu</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <header class="top-bar">
+    <div class="logo">⚔️ ANIME<span>VERSE</span> ARCADE</div>
+    <div class="wallet">
+      <span id="active-char-badge">🔥 Akira</span>
+      <span class="gold-box">🪙 <strong id="gold-count">300</strong> Altın</span>
+    </div>
+  </header>
+
+  <main id="lobby-screen" class="container">
+    <section class="selectors">
+      <div class="control-group">
+        <label>🌍 Çağ Seçimi:</label>
+        <select id="era-select"></select>
+      </div>
+      <div class="control-group">
+        <label>💀 Zorluk Derecesi:</label>
+        <select id="difficulty-select"></select>
+      </div>
+    </section>
+
+    <h2 class="section-title">🎮 Mini Oyunlar</h2>
+    <div class="card-grid">
+      <div class="game-card" data-game="blockBreaker">
+        <div class="game-icon">🧱</div>
+        <h3>Rün & Blok Kırma</h3>
+        <p>Çağa özgü blokları parçala, güçlendirmeleri topla.</p>
+        <button class="btn-play">OYNA</button>
+      </div>
+      <div class="game-card" data-game="runJump">
+        <div class="game-icon">🏃‍♂️</div>
+        <h3>Boyut Koşucusu (Run & Jump)</h3>
+        <p>Tuzaklardan zıpla, portallardan geç ve hayatta kal.</p>
+        <button class="btn-play">OYNA</button>
+      </div>
+      <div class="game-card" data-game="fpsArena">
+        <div class="game-icon">🎯</div>
+        <h3>3D Boyut Arenası (FPS)</h3>
+        <p>Birinci şahıs kamerasıyla dalgalar halinde gelen hedefleri vur.</p>
+        <button class="btn-play">OYNA</button>
+      </div>
+    </div>
+
+    <div class="split-panel">
+      <div>
+        <h2 class="section-title">🦸 Fantastik Anime Karakterleri</h2>
+        <div id="character-list" class="mini-grid"></div>
+      </div>
+      <div>
+        <h2 class="section-title">⚡ Oyun İçi Boost Mağazası</h2>
+        <div id="boost-list" class="mini-grid"></div>
+      </div>
+    </div>
+  </main>
+
+  <section id="game-container" class="hidden">
+    <div class="game-hud">
+      <button id="btn-back-lobby">⬅ Lobiye Dön</button>
+      <span id="hud-info">Oyun Yükleniyor...</span>
+      <span id="hud-boosts">Aktif Boost: Yok</span>
+    </div>
+    <div id="canvas-mount"></div>
+  </section>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
