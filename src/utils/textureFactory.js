@@ -1,11 +1,12 @@
 ﻿import * as THREE from 'three';
+import { isPS4 } from './ps4Compat.js';
 
 function createCanvasTexture(drawFn, repeatX = 1, repeatY = 1) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
-  drawFn(ctx, 512, 512);
+  drawFn(ctx, texSize, texSize);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;

@@ -1,6 +1,7 @@
 ﻿import { ERAS, DIFFICULTIES } from './themes/eras.js';
 import { CHARACTERS, OUTFITS, WEAPONS, BOOSTS } from './characters/animeRoster.js';
 import { sound } from './audio/soundEngine.js';
+import { initGamepadBridge } from './utils/ps4Compat.js';
 import { startBlockBreaker } from './games/blockBreaker.js';
 import { startRunJump } from './games/runJump.js';
 import { startFpsArena } from './games/fpsArena.js';
@@ -28,7 +29,8 @@ let currentGameId = null;
 
 function saveState() {
   localStorage.setItem('animeverse_save', JSON.stringify(state));
-  renderUI();
+  initGamepadBridge();
+renderUI();
 }
 
 const nameInput = document.getElementById('player-name-input');
@@ -346,7 +348,8 @@ document.getElementById('btn-back-lobby').onclick = () => {
   document.getElementById('game-container').classList.add('hidden');
   document.getElementById('main-header').classList.remove('hidden');
   document.getElementById('lobby-screen').classList.remove('hidden');
-  renderUI();
+  initGamepadBridge();
+renderUI();
   renderLeaderboard();
 };
 
@@ -355,5 +358,6 @@ document.getElementById('btn-sound-toggle').onclick = (e) => {
   e.target.textContent = isMuted ? '🔇 Kapalı' : '🔊 Ses';
 };
 
+initGamepadBridge();
 renderUI();
 renderLeaderboard();

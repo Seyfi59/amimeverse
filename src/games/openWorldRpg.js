@@ -3,6 +3,7 @@ import { ERAS, DIFFICULTIES } from '../themes/eras.js';
 import { sound } from '../audio/soundEngine.js';
 import { create3DAnimeCharacter } from '../characters/anime3DBuilder.js';
 import { getTextures } from '../utils/textureFactory.js';
+import { isPS4 } from '../utils/ps4Compat.js';
 
 const WORLD_BIOMES = [
   { name: 'Zümrüt Başlangıç Vadisi', sky: 0x1b2e1e, groundTint: 0xffffff, treeColor: 0x15803d, bossColor: 0xdc2626, monsterColor: 0x7c3aed },
@@ -105,7 +106,7 @@ export function startOpenWorldRpg(mountId, state, onGameEnd) {
   const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 180);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(width, height);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !isPS4;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   mount.appendChild(renderer.domElement);
 

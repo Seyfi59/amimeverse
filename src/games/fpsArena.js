@@ -3,6 +3,7 @@ import { ERAS, DIFFICULTIES } from '../themes/eras.js';
 import { sound } from '../audio/soundEngine.js';
 import { create3DAnimeCharacter } from '../characters/anime3DBuilder.js';
 import { getTextures } from '../utils/textureFactory.js';
+import { isPS4 } from '../utils/ps4Compat.js';
 
 export function startFpsArena(mountId, state, onGameEnd) {
   const era = ERAS[state.selectedEra];
@@ -86,7 +87,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(width, height);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !isPS4;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -115,7 +116,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
   scene.add(ground);
 
   // 2.500 Adet 3D Savana Otu
-  const grassCount = 2500;
+  const grassCount = isPS4 ? 300 : 2500;
   const bladeGeo = new THREE.ConeGeometry(0.08, 0.85, 3);
   bladeGeo.translate(0, 0.42, 0);
   const bladeMat = new THREE.MeshStandardMaterial({

@@ -43,6 +43,7 @@ select { padding: 10px; border-radius: 8px; background: rgba(10, 12, 20, 0.9); c
   position: fixed;
   inset: 0;
   width: 100vw;
+  height: 100vh;
   height: 100dvh;
   background: #050508;
   display: flex;
