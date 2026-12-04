@@ -5,12 +5,10 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   const era = ERAS[state.selectedEra];
   const diff = DIFFICULTIES[state.selectedDifficulty];
 
-  // Aktif boostları kontrol et ve tüket
   const hasDoubleGold = state.activeBoosts.includes('doubleGold');
   let hasShield = state.activeBoosts.includes('shield');
   const hasOverdrive = state.activeBoosts.includes('overdrive');
 
-  // Kullanılan boostları stoktan düş
   ['doubleGold', 'shield', 'overdrive'].forEach(bId => {
     const idx = state.activeBoosts.indexOf(bId);
     if (idx !== -1) state.activeBoosts.splice(idx, 1);
@@ -26,81 +24,95 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     height: 520,
     parent: mountId,
     backgroundColor: era.bgColor,
-    physics: {
-      default: 'arcade',
-      arcade: { gravity: { y: 0 }, debug: false }
-    },
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    physics: { default: 'arcade', arcade: { gravity: { y: 0 }, debug: false } },
     scene: {
       create() {
         const scene = this;
 
-        // Raket (Overdrive varsa daha geniş başlar)
-        const paddleWidth = hasOverdrive ? 200 : 120;
+        // Arka Plan Dekoratif Izgara/Rün Çizgileri
+        const grid = scene.add.grid(400, 260, 800, 520, 40, 40, 0x000000, 0, Phaser.Display.Color.HexStringToColor(era.accent).color, 0.08);
+
+        const paddleWidth = hasOverdrive ? 210 : 130;
         const paddle = scene.add.rectangle(400, 485, paddleWidth, 16, 0xffffff);
+        paddle.setStrokeStyle(3, Phaser.Display.Color.HexStringToColor(era.secondary).color);
         scene.physics.add.existing(paddle, true);
 
-        // Top
-        const ball = scene.add.circle(400, 450, 9, Phaser.Display.Color.HexStringToColor(era.accent).color);
+        const ballColor = Phaser.Display.Color.HexStringToColor(era.accent).color;
+        const ball = scene.add.circle(400, 450, 10, ballColor);
+        ball.setStrokeStyle(2, 0xffffff);
         scene.physics.add.existing(ball);
         ball.body.setCollideWorldBounds(true, 1, 1);
         ball.body.setBounce(1, 1);
         ball.body.onWorldBounds = true;
 
-        const baseSpeed = 280 * diff.speedMult;
+        const baseSpeed = 290 * diff.speedMult;
         ball.body.setVelocity(baseSpeed * 0.7, -baseSpeed);
 
-        // Alt Kalkan Çizgisi (Shield boostu varsa)
-        let shieldLine = null;
-        if (hasShield) {
-          shieldLine = scene.add.rectangle(400, 515, 800, 6, 0x00f3ff);
+        let shieldLine = hasShield ? scene.add.rectangle(400, 515, 800, 6, 0x00f3ff) : null;
+
+        // Partikül Patlama Fonksiyonu
+        function spawnExplosion(x, y, color) {
+          for (let i = 0; i < 10; i++) {
+            const p = scene.add.rectangle(x, y, 6, 6, color);
+            scene.tweens.add({
+              targets: p,
+              x: x + Phaser.Math.Between(-55, 55),
+              y: y + Phaser.Math.Between(-55, 55),
+              alpha: 0,
+              scale: 0.2,
+              duration: 380,
+              onComplete: () => p.destroy()
+            });
+          }
         }
 
         // Çağ Temalı Bloklar
         const blocks = scene.physics.add.staticGroup();
-        const colors = state.selectedEra === 'space'
-          ? [0x00f3ff, 0xff2a85, 0x9b59b6, 0x2ecc71]
-          : state.selectedEra === 'medieval'
-          ? [0xf1c40f, 0x95a5a6, 0xe67e22, 0xd35400]
-          : [0xe67e22, 0xd35400, 0xc0392b, 0xf39c12];
+        const colors = era.particleColors;
 
         for (let row = 0; row < 4; row++) {
           for (let col = 0; col < 9; col++) {
             const bx = 85 + col * 78;
-            const by = 65 + row * 36;
+            const by = 68 + row * 36;
             const block = scene.add.rectangle(bx, by, 68, 24, colors[row % colors.length]);
-            block.setStrokeStyle(2, 0xffffff, 0.3);
+            block.setStrokeStyle(2, 0xffffff, 0.45);
             blocks.add(block);
           }
         }
 
-        // Üst Bilgi Metni
-        const infoText = scene.add.text(16, 14, `Skor: 0 | Karakter: ${state.selectedChar.toUpperCase()}`, {
-          fontSize: '16px', fill: '#fff', fontFamily: 'Segoe UI'
+        const infoText = scene.add.text(16, 14, `Skor: 0 | ${state.selectedChar.toUpperCase()}`, {
+          fontSize: '16px', fill: '#fff', fontFamily: 'Segoe UI', fontStyle: 'bold'
         });
 
-        // Fare ile Raket Kontrolü
-        scene.input.on('pointermove', (pointer) => {
+        // Fare ve Mobil Dokunmatik Hareket Kontrolü
+        const movePaddle = (pointer) => {
           paddle.x = Phaser.Math.Clamp(pointer.x, paddleWidth / 2, 800 - paddleWidth / 2);
           paddle.body.updateFromGameObject();
-        });
+        };
+        scene.input.on('pointermove', movePaddle);
+        scene.input.on('pointerdown', movePaddle);
 
-        // Raket - Top Çarpışması
         scene.physics.add.collider(ball, paddle, () => {
           const diffX = ball.x - paddle.x;
-          ball.body.setVelocityX(diffX * 4);
+          ball.body.setVelocityX(diffX * 4.2);
+          spawnExplosion(ball.x, ball.y, 0xffffff);
         });
 
-        // Blok - Top Çarpışması + Anime Karakter Yeteneği
         scene.physics.add.collider(ball, blocks, (b, block) => {
           hitCounter++;
+          const bx = block.x, by = block.y, bColor = block.fillColor;
           block.destroy();
+          spawnExplosion(bx, by, bColor);
+          scene.cameras.main.shake(90, 0.004);
           score += 10 * diff.rewardMult;
 
-          // Akira Pasif Yeteneği: Her 5 vuruşta yakındaki 1 bloğu daha alevle patlatır
           if (state.selectedChar === 'akira' && hitCounter % 5 === 0) {
             const remaining = blocks.getChildren();
             if (remaining.length > 0) {
-              remaining[0].destroy();
+              const target = remaining[0];
+              spawnExplosion(target.x, target.y, 0xff4500);
+              target.destroy();
               score += 15 * diff.rewardMult;
               infoText.setText(`🔥 AKIRA ALEV PATLAMASI! | Skor: ${score}`);
             }
@@ -108,20 +120,23 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
             infoText.setText(`Skor: ${score} | Kalan Blok: ${blocks.countActive()}`);
           }
 
-          // Tüm bloklar bittiyse Zafer!
-          if (blocks.countActive() === 0) {
-            finishGame(true);
-          }
+          if (blocks.countActive() === 0) finishGame(true);
         });
 
-        // Alt duvara düşme kontrolü
+        // Topun Arkasında Hareket İzi (Trail)
+        this.events.on('update', () => {
+          const trail = scene.add.circle(ball.x, ball.y, 6, ballColor, 0.35);
+          scene.tweens.add({ targets: trail, alpha: 0, scale: 0.1, duration: 180, onComplete: () => trail.destroy() });
+        });
+
         scene.physics.world.on('worldbounds', (body, up, down) => {
           if (down) {
             if (hasShield) {
               hasShield = false;
               if (shieldLine) shieldLine.destroy();
               ball.body.setVelocityY(-baseSpeed);
-              infoText.setText('🛡️ ENERJİ KALKANI SENİ KURTARDI!');
+              scene.cameras.main.shake(150, 0.008);
+              infoText.setText('🛡️ ENERJİ KALKANI DEVREYE GİRDİ!');
             } else {
               finishGame(false);
             }
@@ -133,12 +148,8 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
           let earnedGold = Math.floor(score / 2) + (isWin ? 50 * diff.rewardMult : 0);
           if (hasDoubleGold) earnedGold *= 2;
 
-          const msg = isWin
-            ? `🎉 BÖLÜM TEMİZLENDİ!\nKazanılan Altın: +${earnedGold} 🪙`
-            : `💀 OYUN BİTTİ!\nKazanılan Altın: +${earnedGold} 🪙`;
-
-          scene.add.rectangle(400, 260, 460, 180, 0x000000, 0.85);
-          scene.add.text(400, 260, msg, {
+          scene.add.rectangle(400, 260, 460, 180, 0x000000, 0.88).setStrokeStyle(2, 0x00f3ff);
+          scene.add.text(400, 260, `${isWin ? '🎉 BÖLÜM TEMİZLENDİ!' : '💀 OYUN BİTTİ!'}\nKazanılan Altın: +${earnedGold} 🪙`, {
             fontSize: '24px', fill: '#ffd700', align: 'center', fontFamily: 'Segoe UI'
           }).setOrigin(0.5);
 

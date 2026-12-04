@@ -2,23 +2,24 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AnimeVerse Arcade - Çoklu Evren Oyun Platformu</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AnimeVerse Arcade - Online Oyun Platformu</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
   <header class="top-bar">
     <div class="logo">⚔️ ANIME<span>VERSE</span> ARCADE</div>
     <div class="wallet">
+      <input type="text" id="player-name-input" placeholder="Oyuncu Adın..." maxlength="16" style="padding:6px 10px; border-radius:8px; border:1px solid #00f3ff; background:#0f1016; color:#fff; width:130px;" />
       <span id="active-char-badge">🔥 Akira</span>
-      <span class="gold-box">🪙 <strong id="gold-count">300</strong> Altın</span>
+      <span class="gold-box">🪙 <strong id="gold-count">300</strong></span>
     </div>
   </header>
 
   <main id="lobby-screen" class="container">
-    <section class="selectors">
+    <section class="selectors" id="theme-panel">
       <div class="control-group">
-        <label>🌍 Çağ Seçimi:</label>
+        <label>🌍 Çağ & Evren Seçimi:</label>
         <select id="era-select"></select>
       </div>
       <div class="control-group">
@@ -32,19 +33,19 @@
       <div class="game-card" data-game="blockBreaker">
         <div class="game-icon">🧱</div>
         <h3>Rün & Blok Kırma</h3>
-        <p>Çağa özgü blokları parçala, güçlendirmeleri topla.</p>
+        <p>Çağa özgü blokları parçala, kıvılcım komboları yap.</p>
         <button class="btn-play">OYNA</button>
       </div>
       <div class="game-card" data-game="runJump">
         <div class="game-icon">🏃‍♂️</div>
         <h3>Boyut Koşucusu (Run & Jump)</h3>
-        <p>Tuzaklardan zıpla, portallardan geç ve hayatta kal.</p>
+        <p>Tuzaklardan zıpla, neon izi bırak ve hayatta kal.</p>
         <button class="btn-play">OYNA</button>
       </div>
       <div class="game-card" data-game="fpsArena">
         <div class="game-icon">🎯</div>
         <h3>3D Boyut Arenası (FPS)</h3>
-        <p>Birinci şahıs kamerasıyla dalgalar halinde gelen hedefleri vur.</p>
+        <p>Birinci şahıs kamerasıyla gelen hedefleri parçala.</p>
         <button class="btn-play">OYNA</button>
       </div>
     </div>
@@ -59,13 +60,21 @@
         <div id="boost-list" class="mini-grid"></div>
       </div>
     </div>
+
+    <h2 class="section-title">🏆 Online Liderlik Tablosu (Top 8)</h2>
+    <div id="leaderboard-box" class="selectors" style="flex-direction:column; gap:8px;">
+      <small style="color:#aaa;">Liderlik tablosu yükleniyor...</small>
+    </div>
   </main>
 
   <section id="game-container" class="hidden">
     <div class="game-hud">
-      <button id="btn-back-lobby">⬅ Lobiye Dön</button>
-      <span id="hud-info">Oyun Yükleniyor...</span>
-      <span id="hud-boosts">Aktif Boost: Yok</span>
+      <div style="display:flex; gap:8px;">
+        <button id="btn-back-lobby" class="hud-btn">⬅ Lobi</button>
+        <button id="btn-fullscreen" class="hud-btn">⛶ Tam Ekran</button>
+      </div>
+      <span id="hud-info" style="font-size:0.9rem;">Oyun Yükleniyor...</span>
+      <span id="hud-boosts" style="font-size:0.9rem; color:#00f3ff;">Boost: 0</span>
     </div>
     <div id="canvas-mount"></div>
   </section>
