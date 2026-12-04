@@ -79,7 +79,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     scene.add(shieldBar);
   }
 
-  const hero = create3DAnimeCharacter(state.selectedChar, hasOverdrive);
+  const hero = create3DAnimeCharacter(state.selectedChar, hasOverdrive, state.equippedOutfit, state.equippedWeapon);
   hero.position.set(0, 0, 7.6);
   scene.add(hero);
 
@@ -104,7 +104,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   ball.position.set(0, 0.5, 5.5);
   scene.add(ball);
 
-  const baseSpeed = 0.145 * diff.speedMult;
+  const baseSpeed = 0.095 * diff.speedMult;
   let ballVel = new THREE.Vector3(baseSpeed * 0.75, 0, -baseSpeed);
 
   const blocks = [];

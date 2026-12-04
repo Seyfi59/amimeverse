@@ -75,7 +75,7 @@ export function startRunJump(mountId, state, onGameEnd) {
     pillars.push(p);
   }
 
-  const hero = create3DAnimeCharacter(state.selectedChar, isOverdrive);
+  const hero = create3DAnimeCharacter(state.selectedChar, isOverdrive, state.equippedOutfit, state.equippedWeapon);
   hero.rotation.y = -Math.PI / 2;
   hero.position.set(-4.5, 0, 0);
   scene.add(hero);

@@ -1,5 +1,5 @@
 ﻿import { ERAS, DIFFICULTIES } from './themes/eras.js';
-import { CHARACTERS, BOOSTS } from './characters/animeRoster.js';
+import { CHARACTERS, OUTFITS, WEAPONS, BOOSTS } from './characters/animeRoster.js';
 import { sound } from './audio/soundEngine.js';
 import { startBlockBreaker } from './games/blockBreaker.js';
 import { startRunJump } from './games/runJump.js';
@@ -13,11 +13,15 @@ const state = JSON.parse(localStorage.getItem('animeverse_save')) || {
   selectedEra: 'ancient',
   selectedDifficulty: 'normal',
   selectedChar: 'akira',
+  equippedOutfit: 'tunic',
+  equippedWeapon: 'katana',
   unlockedChars: ['akira'],
   activeBoosts: []
 };
 
 if (!ERAS[state.selectedEra]) state.selectedEra = 'ancient';
+if (!state.equippedOutfit) state.equippedOutfit = 'tunic';
+if (!state.equippedWeapon) state.equippedWeapon = 'katana';
 
 let activeGameDestroyer = null;
 let currentGameId = null;
@@ -147,29 +151,148 @@ Object.values(DIFFICULTIES).forEach(diff => {
 });
 diffSelect.onchange = (e) => { state.selectedDifficulty = e.target.value; saveState(); };
 
-// OYUNU TAM EKRAN BAŞLATMA VE YENİDEN BAŞLATMA FONKSİYONU
-function launchGame(gameId) {
+// OYUN ÖNCESİ: KARAKTER SEÇİMİ, AVATAR GİYDİRME (ZIRH & SİLAH) VE OYUNA BAŞLA EKRANI
+function showPreGameSetup(gameId) {
   currentGameId = gameId;
-  const activeChar = CHARACTERS.find(c => c.id === state.selectedChar) || CHARACTERS[0];
-
   document.body.classList.add('in-game-lock');
   document.getElementById('main-header').classList.add('hidden');
   document.getElementById('lobby-screen').classList.add('hidden');
   const container = document.getElementById('game-container');
   container.classList.remove('hidden');
 
-  // Destekleyen tarayıcılarda (Android Chrome, PC vb.) otomatik gerçek tam ekran iste
   if (!document.fullscreenElement && container.requestFullscreen) {
     container.requestFullscreen().catch(() => {});
   }
 
-  const hudChar = document.getElementById('hud-char-display');
-  hudChar.style.borderColor = activeChar.auraColor;
-  hudChar.innerHTML = `
-    <div class="portrait-wrap-sm" style="--char-aura:${activeChar.auraColor}">${activeChar.svg}</div>
-    <strong style="font-size:0.8rem; color:${activeChar.auraColor}">${activeChar.name.split(' - ')[0]}</strong>
-  `;
+  const mount = document.getElementById('canvas-mount');
+  if (activeGameDestroyer) { activeGameDestroyer(); activeGameDestroyer = null; }
 
+  const gameTitles = {
+    blockBreaker: '🧱 Rün & Blok Kırma Arenası',
+    runJump: '🏃‍♂️ Boyut Koşucusu (Run & Jump)',
+    openWorldRpg: '🗺️ Boyut Efsaneleri (Açık Dünya RPG)',
+    fpsArena: '🦖 3D Dinozor & T-Rex Arenası'
+  };
+
+  function renderSetupScreen() {
+    const activeChar = CHARACTERS.find(c => c.id === state.selectedChar) || CHARACTERS[0];
+    const activeOutfit = OUTFITS.find(o => o.id === state.equippedOutfit) || OUTFITS[0];
+    const activeWeapon = WEAPONS.find(w => w.id === state.equippedWeapon) || WEAPONS[0];
+
+    const hudChar = document.getElementById('hud-char-display');
+    hudChar.style.borderColor = activeChar.auraColor;
+    hudChar.innerHTML = `<div class="portrait-wrap-sm" style="--char-aura:${activeChar.auraColor}">${activeChar.svg}</div><strong style="font-size:0.8rem; color:${activeChar.auraColor}">${activeChar.name.split(' - ')[0]}</strong>`;
+
+    mount.innerHTML = `
+      <div style="width:100%; height:100%; overflow-y:auto; background:radial-gradient(circle at center, #1e1b4b 0%, #090d16 100%); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px; color:#fff;">
+        <h2 style="color:#ffd700; text-align:center; margin-bottom:12px; font-size:1.3rem;">${gameTitles[gameId] || 'Oyun Hazırlığı'}</h2>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; width:100%; max-width:960px;">
+          <!-- 1. Sütun: Seçili Avatar Önizleme -->
+          <div style="background:rgba(15,23,42,0.85); border:2px solid ${activeChar.auraColor}; border-radius:16px; padding:16px; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+            <div style="width:92px; height:92px; margin-bottom:8px; --char-aura:${activeChar.auraColor}" class="portrait-wrap">${activeChar.svg}</div>
+            <strong style="font-size:1.1rem; color:${activeChar.auraColor};">${activeChar.name}</strong>
+            <small style="color:#cbd5e1; margin:4px 0 10px;">${activeChar.passive}</small>
+            <div style="width:100%; background:rgba(0,0,0,0.45); padding:8px; border-radius:10px; font-size:0.85rem; text-align:left;">
+              <div>🛡️ <strong>Zırh:</strong> ${activeOutfit.name}</div>
+              <div style="margin-top:4px;">⚔️ <strong>Silah:</strong> ${activeWeapon.name}</div>
+            </div>
+          </div>
+
+          <!-- 2. Sütun: Karakter, Kıyafet/Zırh ve Silah Seçimleri -->
+          <div style="background:rgba(15,23,42,0.85); border:1px solid rgba(255,255,255,0.15); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:10px;">
+            <div>
+              <label style="font-size:0.8rem; color:#00f3ff; font-weight:bold;">🦸 KAHRAMAN SEÇİMİ:</label>
+              <div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap;">
+                ${CHARACTERS.map(c => {
+                  const unlocked = state.unlockedChars.includes(c.id);
+                  const sel = state.selectedChar === c.id;
+                  return `<button data-pick-char="${c.id}" style="flex:1; padding:7px 8px; border-radius:8px; border:2px solid ${sel ? '#ffd700' : 'rgba(255,255,255,0.2)'}; background:${sel ? '#312e81' : '#0f172a'}; color:#fff; font-weight:bold; cursor:pointer; font-size:0.8rem;">
+                    ${c.name.split(' - ')[0]} ${unlocked ? '' : `(🪙${c.price})`}
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div>
+              <label style="font-size:0.8rem; color:#00f3ff; font-weight:bold;">🛡️ KIYAFET & ZIRH GİYDİR:</label>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:5px;">
+                ${OUTFITS.map(o => {
+                  const sel = state.equippedOutfit === o.id;
+                  return `<button data-pick-outfit="${o.id}" style="padding:7px; border-radius:8px; border:2px solid ${sel ? '#00f3ff' : 'rgba(255,255,255,0.15)'}; background:${sel ? '#164e63' : '#0f172a'}; color:#fff; font-weight:bold; cursor:pointer; font-size:0.78rem; text-align:left;">
+                    ${o.name}
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div>
+              <label style="font-size:0.8rem; color:#00f3ff; font-weight:bold;">⚔️ SİLAH KUŞAN:</label>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:5px;">
+                ${WEAPONS.map(w => {
+                  const sel = state.equippedWeapon === w.id;
+                  return `<button data-pick-weapon="${w.id}" style="padding:7px; border-radius:8px; border:2px solid ${sel ? '#ff007f' : 'rgba(255,255,255,0.15)'}; background:${sel ? '#701a75' : '#0f172a'}; color:#fff; font-weight:bold; cursor:pointer; font-size:0.78rem; text-align:left;">
+                    ${w.name}
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-start-now" style="margin-top:16px; width:100%; max-width:440px; padding:14px 24px; border-radius:14px; background:linear-gradient(90deg, #22c55e, #16a34a); border:2px solid #bbf7d0; color:#fff; font-size:1.15rem; font-weight:900; letter-spacing:1px; cursor:pointer; box-shadow:0 0 24px rgba(34,197,94,0.6);">
+          🚀 OYUNA BAŞLA
+        </button>
+      </div>
+    `;
+
+    mount.querySelectorAll('[data-pick-char]').forEach(btn => {
+      btn.onclick = () => {
+        const cid = btn.dataset.pickChar;
+        const charObj = CHARACTERS.find(c => c.id === cid);
+        if (state.unlockedChars.includes(cid)) {
+          state.selectedChar = cid;
+          sound.playCoin();
+          saveState();
+          renderSetupScreen();
+        } else if (state.gold >= charObj.price) {
+          state.gold -= charObj.price;
+          state.unlockedChars.push(cid);
+          state.selectedChar = cid;
+          sound.playWin();
+          saveState();
+          renderSetupScreen();
+        } else {
+          alert(`Bu karakter için ${charObj.price} Altın gerekiyor!`);
+        }
+      };
+    });
+
+    mount.querySelectorAll('[data-pick-outfit]').forEach(btn => {
+      btn.onclick = () => {
+        state.equippedOutfit = btn.dataset.pickOutfit;
+        sound.playHit(2);
+        saveState();
+        renderSetupScreen();
+      };
+    });
+
+    mount.querySelectorAll('[data-pick-weapon]').forEach(btn => {
+      btn.onclick = () => {
+        state.equippedWeapon = btn.dataset.pickWeapon;
+        sound.playLaser();
+        saveState();
+        renderSetupScreen();
+      };
+    });
+
+    document.getElementById('btn-start-now').onclick = () => startActualGame(gameId);
+  }
+
+  renderSetupScreen();
+}
+
+function startActualGame(gameId) {
   document.getElementById('hud-info').textContent = `${ERAS[state.selectedEra].name} | ${DIFFICULTIES[state.selectedDifficulty].name}`;
   document.getElementById('hud-boosts').textContent = `Boost: ${state.activeBoosts.length}`;
 
@@ -188,21 +311,21 @@ function launchGame(gameId) {
     activeGameDestroyer = startBlockBreaker('canvas-mount', state, handleReward);
   } else if (gameId === 'runJump') {
     activeGameDestroyer = startRunJump('canvas-mount', state, handleReward);
-  } else if (gameId === 'openWorldRpg') { activeGameDestroyer = startOpenWorldRpg('canvas-mount', state, handleReward); } else if (gameId === 'fpsArena') {
+  } else if (gameId === 'openWorldRpg') {
+    activeGameDestroyer = startOpenWorldRpg('canvas-mount', state, handleReward);
+  } else if (gameId === 'fpsArena') {
     activeGameDestroyer = startFpsArena('canvas-mount', state, handleReward);
   }
 }
 
 document.querySelectorAll('.game-card').forEach(card => {
-  card.querySelector('.btn-play').onclick = () => launchGame(card.dataset.game);
+  card.querySelector('.btn-play').onclick = () => showPreGameSetup(card.dataset.game);
 });
 
-// Yeniden Başlat Butonu
 document.getElementById('btn-restart-game').onclick = () => {
-  if (currentGameId) launchGame(currentGameId);
+  if (currentGameId) showPreGameSetup(currentGameId);
 };
 
-// Manuel Tam Ekran Aç/Kapat Butonu
 document.getElementById('btn-fullscreen').onclick = () => {
   const container = document.getElementById('game-container');
   if (!document.fullscreenElement && container.requestFullscreen) {
@@ -212,7 +335,6 @@ document.getElementById('btn-fullscreen').onclick = () => {
   }
 };
 
-// Oyundan Çıkış (Lobiye Dön) Butonu
 document.getElementById('btn-back-lobby').onclick = () => {
   if (document.fullscreenElement && document.exitFullscreen) {
     document.exitFullscreen().catch(() => {});

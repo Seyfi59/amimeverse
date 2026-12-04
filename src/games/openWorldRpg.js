@@ -157,7 +157,7 @@ export function startOpenWorldRpg(mountId, state, onGameEnd) {
   }
 
   // Oyuncu 3D Anime Karakteri
-  const hero = create3DAnimeCharacter(state.selectedChar, isOverdrive);
+  const hero = create3DAnimeCharacter(state.selectedChar, isOverdrive, state.equippedOutfit, state.equippedWeapon);
   hero.position.set(0, 0, 5);
   scene.add(hero);
 

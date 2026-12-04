@@ -195,7 +195,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
   camera.add(fpWeapons);
   scene.add(camera);
 
-  const playerAvatar = create3DAnimeCharacter(state.selectedChar, isOverdrive);
+  const playerAvatar = create3DAnimeCharacter(state.selectedChar, isOverdrive, state.equippedOutfit, state.equippedWeapon);
   playerAvatar.visible = false;
   scene.add(playerAvatar);
 
