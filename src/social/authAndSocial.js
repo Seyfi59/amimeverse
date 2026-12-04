@@ -1,6 +1,5 @@
 ﻿import { supabase } from '../supabaseClient.js';
 
-// SHA-256 Şifre Özetleme (PS4 / Eski Tarayıcı Uyumlu)
 export async function hashPassword(password) {
   if (window.crypto && window.crypto.subtle) {
     const msgUint8 = new TextEncoder().encode(password);
@@ -15,20 +14,16 @@ export async function hashPassword(password) {
   return 'fallback_' + Math.abs(h).toString(16);
 }
 
-// Doğum Tarihinden Tam Yaş Hesaplama (Kritik Yaş Sınırı Kontrolü: Minimum 13 Yaş)
 export function calculateAge(birthDateStr) {
   if (!birthDateStr) return 0;
   const today = new Date();
   const dob = new Date(birthDateStr);
   let age = today.getFullYear() - dob.getFullYear();
   const m = today.getMonth() - dob.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
-    age--;
-  }
+  if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
   return age;
 }
 
-// Kayıt Ol (Yaş Sınırı + E-posta + Nickname + Şifre)
 export async function registerUser({ nickname, email, password, birthDate }) {
   const cleanNick = nickname.trim();
   const cleanEmail = email.trim().toLowerCase();
@@ -75,7 +70,6 @@ export async function registerUser({ nickname, email, password, birthDate }) {
     }
   }
 
-  // Yerel Yedek (Supabase bağlantısı yoksa)
   const localUsers = JSON.parse(localStorage.getItem('animeverse_local_users') || '[]');
   if (localUsers.some(u => u.nickname.toLowerCase() === cleanNick.toLowerCase() || u.email === cleanEmail)) {
     return { ok: false, msg: 'Bu Nickname veya E-posta zaten kullanılıyor!' };
@@ -86,7 +80,6 @@ export async function registerUser({ nickname, email, password, birthDate }) {
   return { ok: true, user: newProfile };
 }
 
-// Giriş Yap (Nickname veya E-posta + Şifre)
 export async function loginUser(loginId, password) {
   const idClean = loginId.trim();
   const password_hash = await hashPassword(password);
@@ -117,7 +110,6 @@ export async function loginUser(loginId, password) {
   return { ok: false, msg: 'Kullanıcı adı/e-posta veya şifre hatalı!' };
 }
 
-// Oyuncu İlerlemesini Buluta & Yerele Kaydet
 export async function syncPlayerProgress(user, state) {
   if (!user) return;
   const updated = {
@@ -146,7 +138,6 @@ export async function syncPlayerProgress(user, state) {
   return updated;
 }
 
-// Arkadaş Grubu Oluşturma
 export async function createFriendGroup(groupName, ownerNickname) {
   const cleanName = groupName.trim();
   if (cleanName.length < 3) return { ok: false, msg: 'Grup adı en az 3 karakter olmalı.' };
@@ -169,7 +160,6 @@ export async function createFriendGroup(groupName, ownerNickname) {
   return { ok: true, group: groupObj };
 }
 
-// Davet Kodu ile Arkadaş Grubuna Katılma
 export async function joinFriendGroup(inviteCode, nickname) {
   const code = inviteCode.trim().toUpperCase();
   if (supabase) {
@@ -203,31 +193,42 @@ export async function fetchUserGroups(nickname) {
   return localGroups.filter(g => g.members.includes(nickname));
 }
 
-// In-App Chat Mesaj Gönderme & Çekme
+// DÜZELTİLMİŞ CANLI SOHBET FONKSİYONLARI
 export async function sendChatMessage(channel, senderNickname, text) {
   const clean = text.trim();
-  if (!clean) return;
-  const msgObj = { channel, sender_nickname: senderNickname, message: clean, created_at: new Date().toISOString() };
+  if (!clean) return { ok: false, msg: 'Boş mesaj gönderilemez.' };
 
-  if (supabase) {
-    await supabase.from('chat_messages').insert([{ channel, sender_nickname: senderNickname, message: clean }]);
+  if (!supabase) {
+    return { ok: false, msg: '⚠️ Sunucu bağlantısı (.env Supabase URL/Key) eksik! Mesaj karşıya iletilemez.' };
   }
-  const localChat = JSON.parse(localStorage.getItem('animeverse_chat') || '[]');
-  localChat.push(msgObj);
-  if (localChat.length > 60) localChat.shift();
-  localStorage.setItem('animeverse_chat', JSON.stringify(localChat));
+
+  const { error } = await supabase
+    .from('chat_messages')
+    .insert([{ channel, sender_nickname: senderNickname, message: clean }]);
+
+  if (error) {
+    console.error('Chat insert error:', error);
+    return { ok: false, msg: `⚠️ Mesaj iletilemedi: ${error.message}` };
+  }
+
+  return { ok: true };
 }
 
 export async function fetchChatMessages(channel) {
-  if (supabase) {
-    const { data } = await supabase
-      .from('chat_messages')
-      .select('*')
-      .eq('channel', channel)
-      .order('created_at', { ascending: false })
-      .limit(25);
-    if (data) return data.reverse();
+  if (!supabase) {
+    return [{ sender_nickname: 'Sistem', message: '⚠️ Online sohbet için Supabase bağlantısı bekleniyor.' }];
   }
-  const localChat = JSON.parse(localStorage.getItem('animeverse_chat') || '[]');
-  return localChat.filter(m => m.channel === channel).slice(-25);
+
+  const { data, error } = await supabase
+    .from('chat_messages')
+    .select('*')
+    .eq('channel', channel)
+    .order('created_at', { ascending: false })
+    .limit(30);
+
+  if (error) {
+    return [{ sender_nickname: 'Sistem', message: `⚠️ Sohbet yüklenemedi: ${error.message}` }];
+  }
+
+  return (data || []).reverse();
 }
