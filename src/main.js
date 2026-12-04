@@ -6,17 +6,24 @@ import { startBlockBreaker } from './games/blockBreaker.js';
 import { startRunJump } from './games/runJump.js';
 import { startFpsArena } from './games/fpsArena.js';
 import { startOpenWorldRpg } from './games/openWorldRpg.js';
-import { submitOnlineScore, fetchTopScores } from './supabaseClient.js';
+import { supabase, submitOnlineScore, fetchTopScores } from './supabaseClient.js';
+import {
+  registerUser, loginUser, syncPlayerProgress,
+  createFriendGroup, joinFriendGroup, fetchUserGroups,
+  sendChatMessage, fetchChatMessages
+} from './social/authAndSocial.js';
+
+let currentUser = JSON.parse(localStorage.getItem('animeverse_active_user') || 'null');
 
 const state = JSON.parse(localStorage.getItem('animeverse_save')) || {
-  playerName: 'Kitsune_01',
-  gold: 300,
+  playerName: currentUser ? currentUser.nickname : 'Kitsune_01',
+  gold: currentUser ? currentUser.gold : 300,
   selectedEra: 'ancient',
   selectedDifficulty: 'normal',
-  selectedChar: 'akira',
+  selectedChar: currentUser ? currentUser.selected_char : 'akira',
   equippedOutfit: 'tunic',
   equippedWeapon: 'katana',
-  unlockedChars: ['akira'],
+  unlockedChars: currentUser ? currentUser.unlocked_chars : ['akira'],
   activeBoosts: []
 };
 
@@ -26,22 +33,205 @@ if (!state.equippedWeapon) state.equippedWeapon = 'katana';
 
 let activeGameDestroyer = null;
 let currentGameId = null;
+let chatPollTimer = null;
 
-function saveState() {
+async function saveState() {
   localStorage.setItem('animeverse_save', JSON.stringify(state));
-  initGamepadBridge();
-renderUI();
+  if (currentUser) {
+    currentUser = await syncPlayerProgress(currentUser, state);
+  }
+  renderUI();
 }
 
-const nameInput = document.getElementById('player-name-input');
-nameInput.value = state.playerName || 'Kitsune_01';
-nameInput.onchange = (e) => { state.playerName = e.target.value.trim() || 'Kitsune_01'; saveState(); };
+// =========================================================================
+// GİRİŞ / KAYIT VE YAŞ DOĞRULAMA EKRANI MANTIĞI
+// =========================================================================
+const authScreen = document.getElementById('auth-screen');
+const loginForm = document.getElementById('login-form');
+const registerForm = document.getElementById('register-form');
+const authError = document.getElementById('auth-error');
 
+document.getElementById('tab-login').onclick = () => {
+  document.getElementById('tab-login').classList.add('active');
+  document.getElementById('tab-register').classList.remove('active');
+  loginForm.classList.remove('hidden');
+  registerForm.classList.add('hidden');
+  authError.textContent = '';
+};
+
+document.getElementById('tab-register').onclick = () => {
+  document.getElementById('tab-register').classList.add('active');
+  document.getElementById('tab-login').classList.remove('active');
+  registerForm.classList.remove('hidden');
+  loginForm.classList.add('hidden');
+  authError.textContent = '';
+};
+
+function applyAuthenticatedUser(user) {
+  currentUser = user;
+  state.playerName = user.nickname;
+  state.gold = user.gold ?? state.gold;
+  state.selectedChar = user.selected_char || state.selectedChar;
+  if (Array.isArray(user.unlocked_chars)) state.unlockedChars = user.unlocked_chars;
+
+  if (user.bb_level) localStorage.setItem('animeverse_bb_level', String(user.bb_level));
+  if (user.rj_level) localStorage.setItem('animeverse_rj_level', String(user.rj_level));
+  if (user.fps_level) localStorage.setItem('animeverse_fps_level', String(user.fps_level));
+  if (user.rpg_stage) localStorage.setItem('animeverse_rpg_stage', String(user.rpg_stage));
+
+  authScreen.classList.add('hidden');
+  document.getElementById('in-app-chat').classList.remove('hidden');
+  document.getElementById('logged-user-badge').textContent = `👤 ${user.nickname}`;
+
+  renderUI();
+  renderLeaderboard();
+  renderGroups();
+  startChatSystem();
+}
+
+loginForm.onsubmit = async (e) => {
+  e.preventDefault();
+  authError.textContent = 'Giriş yapılıyor...';
+  const res = await loginUser(
+    document.getElementById('login-id').value,
+    document.getElementById('login-pass').value
+  );
+  if (!res.ok) {
+    authError.textContent = res.msg;
+    return;
+  }
+  sound.playWin();
+  applyAuthenticatedUser(res.user);
+};
+
+registerForm.onsubmit = async (e) => {
+  e.preventDefault();
+  authError.textContent = 'Kayıt oluşturuluyor...';
+  const res = await registerUser({
+    nickname: document.getElementById('reg-nick').value,
+    email: document.getElementById('reg-email').value,
+    birthDate: document.getElementById('reg-dob').value,
+    password: document.getElementById('reg-pass').value
+  });
+  if (!res.ok) {
+    authError.textContent = res.msg;
+    return;
+  }
+  sound.playWin();
+  applyAuthenticatedUser(res.user);
+};
+
+document.getElementById('btn-logout').onclick = () => {
+  localStorage.removeItem('animeverse_active_user');
+  currentUser = null;
+  if (chatPollTimer) clearInterval(chatPollTimer);
+  document.getElementById('in-app-chat').classList.add('hidden');
+  authScreen.classList.remove('hidden');
+};
+
+// =========================================================================
+// ARKADAŞ GRUPLARI & IN-APP CANLI SOHBET SİSTEMİ
+// =========================================================================
+async function renderGroups() {
+  if (!currentUser) return;
+  const listEl = document.getElementById('my-groups-list');
+  const channelSel = document.getElementById('chat-channel-select');
+  const groups = await fetchUserGroups(currentUser.nickname);
+
+  channelSel.innerHTML = '<option value="global">🌍 Genel Sohbet Kanalı</option>';
+  groups.forEach(g => {
+    const opt = document.createElement('option');
+    opt.value = `group_${g.invite_code}`;
+    opt.textContent = `👥 ${g.group_name} (${g.invite_code})`;
+    channelSel.appendChild(opt);
+  });
+
+  if (groups.length === 0) {
+    listEl.innerHTML = '<small style="color:#94a3b8;">Henüz bir arkadaş grubuna katılmadın.</small>';
+    return;
+  }
+
+  listEl.innerHTML = groups.map(g => `
+    <div class="item-row" style="padding:8px 10px;">
+      <div>
+        <strong style="color:#ffd700;">👥 ${g.group_name}</strong> — <code style="color:#00f3ff;">${g.invite_code}</code><br/>
+        <small style="color:#cbd5e1;">Üyeler: ${(g.members || []).join(', ')}</small>
+      </div>
+    </div>
+  `).join('');
+}
+
+document.getElementById('btn-create-group').onclick = async () => {
+  if (!currentUser) return;
+  const input = document.getElementById('new-group-name');
+  const res = await createFriendGroup(input.value, currentUser.nickname);
+  if (!res.ok) return alert(res.msg);
+  input.value = '';
+  sound.playCoin();
+  renderGroups();
+};
+
+document.getElementById('btn-join-group').onclick = async () => {
+  if (!currentUser) return;
+  const input = document.getElementById('join-group-code');
+  const res = await joinFriendGroup(input.value, currentUser.nickname);
+  if (!res.ok) return alert(res.msg);
+  input.value = '';
+  sound.playWin();
+  renderGroups();
+};
+
+async function refreshChat() {
+  const channel = document.getElementById('chat-channel-select').value;
+  const msgs = await fetchChatMessages(channel);
+  const box = document.getElementById('chat-messages');
+  box.innerHTML = msgs.map(m => `
+    <div class="chat-msg">
+      <strong>${m.sender_nickname}:</strong> <span>${m.message}</span>
+    </div>
+  `).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+function startChatSystem() {
+  refreshChat();
+  if (chatPollTimer) clearInterval(chatPollTimer);
+  chatPollTimer = setInterval(refreshChat, 3500);
+
+  if (supabase) {
+    supabase.channel('public:chat_messages')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, () => refreshChat())
+      .subscribe();
+  }
+}
+
+document.getElementById('chat-toggle-bar').onclick = () => {
+  const body = document.getElementById('chat-body');
+  const icon = document.getElementById('chat-min-icon');
+  body.classList.toggle('minimized');
+  icon.textContent = body.classList.contains('minimized') ? '▲' : '▼';
+};
+
+document.getElementById('chat-channel-select').onchange = refreshChat;
+
+document.getElementById('chat-form').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!currentUser) return;
+  const input = document.getElementById('chat-input');
+  const channel = document.getElementById('chat-channel-select').value;
+  await sendChatMessage(channel, currentUser.nickname, input.value);
+  input.value = '';
+  refreshChat();
+};
+
+// =========================================================================
+// LİDERLİK TABLOSU VE İLERLEME ARAYÜZÜ
+// =========================================================================
 async function renderLeaderboard() {
   const box = document.getElementById('leaderboard-box');
   const scores = await fetchTopScores();
   if (scores === null) {
-    box.innerHTML = '<small style="color:#f1c40f;">⚠️ Online tablo için .env dosyasına Supabase bilgilerini ekleyin.</small>';
+    box.innerHTML = '<small style="color:#f1c40f;">⚠️ Online tablo için Supabase ayarlarını kontrol edin.</small>';
     return;
   }
   if (scores.length === 0) {
@@ -59,6 +249,12 @@ async function renderLeaderboard() {
 function renderUI() {
   const currentEra = ERAS[state.selectedEra];
   document.getElementById('gold-count').textContent = state.gold;
+
+  // İlerleme Kartlarını Güncelle
+  document.getElementById('prog-bb').textContent = `Seviye ${localStorage.getItem('animeverse_bb_level') || 1} / 250`;
+  document.getElementById('prog-rj').textContent = `Seviye ${localStorage.getItem('animeverse_rj_level') || 1}`;
+  document.getElementById('prog-rpg').textContent = `Bölge ${localStorage.getItem('animeverse_rpg_stage') || 1}`;
+  document.getElementById('prog-fps').textContent = `Seviye ${localStorage.getItem('animeverse_fps_level') || 1}`;
 
   const activeChar = CHARACTERS.find(c => c.id === state.selectedChar) || CHARACTERS[0];
   const topBadge = document.getElementById('active-char-badge');
@@ -153,12 +349,13 @@ Object.values(DIFFICULTIES).forEach(diff => {
 });
 diffSelect.onchange = (e) => { state.selectedDifficulty = e.target.value; saveState(); };
 
-// OYUN ÖNCESİ: KARAKTER SEÇİMİ, AVATAR GİYDİRME (ZIRH & SİLAH) VE OYUNA BAŞLA EKRANI
+// OYUN ÖNCESİ KARAKTER & EKİPMAN SEÇİM EKRANI
 function showPreGameSetup(gameId) {
   currentGameId = gameId;
   document.body.classList.add('in-game-lock');
   document.getElementById('main-header').classList.add('hidden');
   document.getElementById('lobby-screen').classList.add('hidden');
+  document.getElementById('in-app-chat').classList.add('hidden');
   const container = document.getElementById('game-container');
   container.classList.remove('hidden');
 
@@ -188,9 +385,7 @@ function showPreGameSetup(gameId) {
     mount.innerHTML = `
       <div style="width:100%; height:100%; overflow-y:auto; background:radial-gradient(circle at center, #1e1b4b 0%, #090d16 100%); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px; color:#fff;">
         <h2 style="color:#ffd700; text-align:center; margin-bottom:12px; font-size:1.3rem;">${gameTitles[gameId] || 'Oyun Hazırlığı'}</h2>
-
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; width:100%; max-width:960px;">
-          <!-- 1. Sütun: Seçili Avatar Önizleme -->
           <div style="background:rgba(15,23,42,0.85); border:2px solid ${activeChar.auraColor}; border-radius:16px; padding:16px; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center;">
             <div style="width:92px; height:92px; margin-bottom:8px; --char-aura:${activeChar.auraColor}" class="portrait-wrap">${activeChar.svg}</div>
             <strong style="font-size:1.1rem; color:${activeChar.auraColor};">${activeChar.name}</strong>
@@ -201,7 +396,6 @@ function showPreGameSetup(gameId) {
             </div>
           </div>
 
-          <!-- 2. Sütun: Karakter, Kıyafet/Zırh ve Silah Seçimleri -->
           <div style="background:rgba(15,23,42,0.85); border:1px solid rgba(255,255,255,0.15); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:10px;">
             <div>
               <label style="font-size:0.8rem; color:#00f3ff; font-weight:bold;">🦸 KAHRAMAN SEÇİMİ:</label>
@@ -215,36 +409,21 @@ function showPreGameSetup(gameId) {
                 }).join('')}
               </div>
             </div>
-
             <div>
               <label style="font-size:0.8rem; color:#00f3ff; font-weight:bold;">🛡️ KIYAFET & ZIRH GİYDİR:</label>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:5px;">
-                ${OUTFITS.map(o => {
-                  const sel = state.equippedOutfit === o.id;
-                  return `<button data-pick-outfit="${o.id}" style="padding:7px; border-radius:8px; border:2px solid ${sel ? '#00f3ff' : 'rgba(255,255,255,0.15)'}; background:${sel ? '#164e63' : '#0f172a'}; color:#fff; font-weight:bold; cursor:pointer; font-size:0.78rem; text-align:left;">
-                    ${o.name}
-                  </button>`;
-                }).join('')}
+                ${OUTFITS.map(o => `<button data-pick-outfit="${o.id}" style="padding:7px; border-radius:8px; border:2px solid ${state.equippedOutfit === o.id ? '#00f3ff' : 'rgba(255,255,255,0.15)'}; background:${state.equippedOutfit === o.id ? '#164e63' : '#0f172a'}; color:#fff; font-weight:bold; cursor:pointer; font-size:0.78rem; text-align:left;">${o.name}</button>`).join('')}
               </div>
             </div>
-
             <div>
               <label style="font-size:0.8rem; color:#00f3ff; font-weight:bold;">⚔️ SİLAH KUŞAN:</label>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:5px;">
-                ${WEAPONS.map(w => {
-                  const sel = state.equippedWeapon === w.id;
-                  return `<button data-pick-weapon="${w.id}" style="padding:7px; border-radius:8px; border:2px solid ${sel ? '#ff007f' : 'rgba(255,255,255,0.15)'}; background:${sel ? '#701a75' : '#0f172a'}; color:#fff; font-weight:bold; cursor:pointer; font-size:0.78rem; text-align:left;">
-                    ${w.name}
-                  </button>`;
-                }).join('')}
+                ${WEAPONS.map(w => `<button data-pick-weapon="${w.id}" style="padding:7px; border-radius:8px; border:2px solid ${state.equippedWeapon === w.id ? '#ff007f' : 'rgba(255,255,255,0.15)'}; background:${state.equippedWeapon === w.id ? '#701a75' : '#0f172a'}; color:#fff; font-weight:bold; cursor:pointer; font-size:0.78rem; text-align:left;">${w.name}</button>`).join('')}
               </div>
             </div>
           </div>
         </div>
-
-        <button id="btn-start-now" style="margin-top:16px; width:100%; max-width:440px; padding:14px 24px; border-radius:14px; background:linear-gradient(90deg, #22c55e, #16a34a); border:2px solid #bbf7d0; color:#fff; font-size:1.15rem; font-weight:900; letter-spacing:1px; cursor:pointer; box-shadow:0 0 24px rgba(34,197,94,0.6);">
-          🚀 OYUNA BAŞLA
-        </button>
+        <button id="btn-start-now" style="margin-top:16px; width:100%; max-width:440px; padding:14px 24px; border-radius:14px; background:linear-gradient(90deg, #22c55e, #16a34a); border:2px solid #bbf7d0; color:#fff; font-size:1.15rem; font-weight:900; letter-spacing:1px; cursor:pointer; box-shadow:0 0 24px rgba(34,197,94,0.6);">🚀 OYUNA BAŞLA</button>
       </div>
     `;
 
@@ -252,45 +431,15 @@ function showPreGameSetup(gameId) {
       btn.onclick = () => {
         const cid = btn.dataset.pickChar;
         const charObj = CHARACTERS.find(c => c.id === cid);
-        if (state.unlockedChars.includes(cid)) {
-          state.selectedChar = cid;
-          sound.playCoin();
-          saveState();
-          renderSetupScreen();
-        } else if (state.gold >= charObj.price) {
-          state.gold -= charObj.price;
-          state.unlockedChars.push(cid);
-          state.selectedChar = cid;
-          sound.playWin();
-          saveState();
-          renderSetupScreen();
-        } else {
-          alert(`Bu karakter için ${charObj.price} Altın gerekiyor!`);
-        }
+        if (state.unlockedChars.includes(cid)) { state.selectedChar = cid; sound.playCoin(); saveState(); renderSetupScreen(); }
+        else if (state.gold >= charObj.price) { state.gold -= charObj.price; state.unlockedChars.push(cid); state.selectedChar = cid; sound.playWin(); saveState(); renderSetupScreen(); }
+        else { alert(`Bu karakter için ${charObj.price} Altın gerekiyor!`); }
       };
     });
-
-    mount.querySelectorAll('[data-pick-outfit]').forEach(btn => {
-      btn.onclick = () => {
-        state.equippedOutfit = btn.dataset.pickOutfit;
-        sound.playHit(2);
-        saveState();
-        renderSetupScreen();
-      };
-    });
-
-    mount.querySelectorAll('[data-pick-weapon]').forEach(btn => {
-      btn.onclick = () => {
-        state.equippedWeapon = btn.dataset.pickWeapon;
-        sound.playLaser();
-        saveState();
-        renderSetupScreen();
-      };
-    });
-
+    mount.querySelectorAll('[data-pick-outfit]').forEach(btn => { btn.onclick = () => { state.equippedOutfit = btn.dataset.pickOutfit; sound.playHit(2); saveState(); renderSetupScreen(); }; });
+    mount.querySelectorAll('[data-pick-weapon]').forEach(btn => { btn.onclick = () => { state.equippedWeapon = btn.dataset.pickWeapon; sound.playLaser(); saveState(); renderSetupScreen(); }; });
     document.getElementById('btn-start-now').onclick = () => startActualGame(gameId);
   }
-
   renderSetupScreen();
 }
 
@@ -304,43 +453,30 @@ function startActualGame(gameId) {
 
   const handleReward = async (earnedGold) => {
     state.gold += earnedGold;
-    saveState();
+    await saveState();
     await submitOnlineScore(state.playerName, gameId, ERAS[state.selectedEra].name, earnedGold * 10);
     renderLeaderboard();
   };
 
-  if (gameId === 'blockBreaker') {
-    activeGameDestroyer = startBlockBreaker('canvas-mount', state, handleReward);
-  } else if (gameId === 'runJump') {
-    activeGameDestroyer = startRunJump('canvas-mount', state, handleReward);
-  } else if (gameId === 'openWorldRpg') {
-    activeGameDestroyer = startOpenWorldRpg('canvas-mount', state, handleReward);
-  } else if (gameId === 'fpsArena') {
-    activeGameDestroyer = startFpsArena('canvas-mount', state, handleReward);
-  }
+  if (gameId === 'blockBreaker') activeGameDestroyer = startBlockBreaker('canvas-mount', state, handleReward);
+  else if (gameId === 'runJump') activeGameDestroyer = startRunJump('canvas-mount', state, handleReward);
+  else if (gameId === 'openWorldRpg') activeGameDestroyer = startOpenWorldRpg('canvas-mount', state, handleReward);
+  else if (gameId === 'fpsArena') activeGameDestroyer = startFpsArena('canvas-mount', state, handleReward);
 }
 
 document.querySelectorAll('.game-card').forEach(card => {
   card.querySelector('.btn-play').onclick = () => showPreGameSetup(card.dataset.game);
 });
 
-document.getElementById('btn-restart-game').onclick = () => {
-  if (currentGameId) showPreGameSetup(currentGameId);
-};
-
+document.getElementById('btn-restart-game').onclick = () => { if (currentGameId) showPreGameSetup(currentGameId); };
 document.getElementById('btn-fullscreen').onclick = () => {
   const container = document.getElementById('game-container');
-  if (!document.fullscreenElement && container.requestFullscreen) {
-    container.requestFullscreen().catch(() => {});
-  } else if (document.fullscreenElement && document.exitFullscreen) {
-    document.exitFullscreen().catch(() => {});
-  }
+  if (!document.fullscreenElement && container.requestFullscreen) container.requestFullscreen().catch(() => {});
+  else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
 };
 
-document.getElementById('btn-back-lobby').onclick = () => {
-  if (document.fullscreenElement && document.exitFullscreen) {
-    document.exitFullscreen().catch(() => {});
-  }
+document.getElementById('btn-back-lobby').onclick = async () => {
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
   if (activeGameDestroyer) { activeGameDestroyer(); activeGameDestroyer = null; }
   currentGameId = null;
 
@@ -348,8 +484,8 @@ document.getElementById('btn-back-lobby').onclick = () => {
   document.getElementById('game-container').classList.add('hidden');
   document.getElementById('main-header').classList.remove('hidden');
   document.getElementById('lobby-screen').classList.remove('hidden');
-  initGamepadBridge();
-renderUI();
+  if (currentUser) document.getElementById('in-app-chat').classList.remove('hidden');
+  await saveState();
   renderLeaderboard();
 };
 
@@ -359,5 +495,8 @@ document.getElementById('btn-sound-toggle').onclick = (e) => {
 };
 
 initGamepadBridge();
-renderUI();
-renderLeaderboard();
+if (currentUser) {
+  applyAuthenticatedUser(currentUser);
+} else {
+  renderUI();
+}
