@@ -10,8 +10,8 @@
   <header class="top-bar">
     <div class="logo">⚔️ ANIME<span>VERSE</span> ARCADE</div>
     <div class="wallet">
-      <input type="text" id="player-name-input" placeholder="Oyuncu Adın..." maxlength="16" style="padding:6px 10px; border-radius:8px; border:1px solid #00f3ff; background:#0f1016; color:#fff; width:130px;" />
-      <span id="active-char-badge">🔥 Akira</span>
+      <input type="text" id="player-name-input" placeholder="Oyuncu Adın..." maxlength="16" style="padding:6px 10px; border-radius:8px; border:1px solid #00f3ff; background:#0f1016; color:#fff; width:125px;" />
+      <div id="active-char-badge" class="hud-char-box"></div>
       <span class="gold-box">🪙 <strong id="gold-count">300</strong></span>
     </div>
   </header>
@@ -69,12 +69,13 @@
 
   <section id="game-container" class="hidden">
     <div class="game-hud">
-      <div style="display:flex; gap:8px;">
+      <div style="display:flex; gap:8px; align-items:center;">
         <button id="btn-back-lobby" class="hud-btn">⬅ Lobi</button>
         <button id="btn-fullscreen" class="hud-btn">⛶ Tam Ekran</button>
       </div>
-      <span id="hud-info" style="font-size:0.9rem;">Oyun Yükleniyor...</span>
-      <span id="hud-boosts" style="font-size:0.9rem; color:#00f3ff;">Boost: 0</span>
+      <div id="hud-char-display" class="hud-char-box"></div>
+      <span id="hud-info" style="font-size:0.85rem;">Oyun Yükleniyor...</span>
+      <span id="hud-boosts" style="font-size:0.85rem; color:#00f3ff;">Boost: 0</span>
     </div>
     <div id="canvas-mount"></div>
   </section>

@@ -50,8 +50,15 @@ async function renderLeaderboard() {
 function renderUI() {
   const currentEra = ERAS[state.selectedEra];
   document.getElementById('gold-count').textContent = state.gold;
-  const activeChar = CHARACTERS.find(c => c.id === state.selectedChar);
-  document.getElementById('active-char-badge').textContent = `${activeChar.avatar} ${activeChar.name.split(' - ')[0]}`;
+
+  const activeChar = CHARACTERS.find(c => c.id === state.selectedChar) || CHARACTERS[0];
+  const topBadge = document.getElementById('active-char-badge');
+  topBadge.style.borderColor = activeChar.auraColor;
+  topBadge.innerHTML = `
+    <div class="portrait-wrap-sm" style="--char-aura:${activeChar.auraColor}">${activeChar.svg}</div>
+    <strong style="font-size:0.9rem;">${activeChar.name.split(' - ')[0]}</strong>
+  `;
+
   document.body.style.background = currentEra.bgGradient;
   document.documentElement.style.setProperty('--accent', currentEra.accent);
   document.documentElement.style.setProperty('--cyan', currentEra.secondary);
@@ -67,10 +74,15 @@ function renderUI() {
     const isSelected = state.selectedChar === char.id;
     const row = document.createElement('div');
     row.className = 'item-row';
+    if (isSelected) row.style.borderColor = char.auraColor;
+
     row.innerHTML = `
-      <div>
-        <strong>${char.avatar} ${char.name}</strong><br/>
-        <small style="color:#cbd5e1">${char.passive}</small>
+      <div class="char-card-left">
+        <div class="portrait-wrap" style="--char-aura:${char.auraColor}">${char.svg}</div>
+        <div>
+          <strong style="color:${char.auraColor}">${char.name}</strong><br/>
+          <small style="color:#cbd5e1">${char.passive}</small>
+        </div>
       </div>
       <button class="btn-buy" ${isSelected ? 'disabled' : ''}>
         ${isSelected ? 'Seçili' : isUnlocked ? 'Seç' : `🪙 ${char.price}`}
@@ -135,8 +147,22 @@ diffSelect.onchange = (e) => { state.selectedDifficulty = e.target.value; saveSt
 document.querySelectorAll('.game-card').forEach(card => {
   card.querySelector('.btn-play').onclick = () => {
     const gameId = card.dataset.game;
+    const activeChar = CHARACTERS.find(c => c.id === state.selectedChar) || CHARACTERS[0];
+
     document.getElementById('lobby-screen').classList.add('hidden');
     document.getElementById('game-container').classList.remove('hidden');
+
+    // Oyun İçi HUD Karakter Portresi ve Yetenek Göstergesi
+    const hudChar = document.getElementById('hud-char-display');
+    hudChar.style.borderColor = activeChar.auraColor;
+    hudChar.innerHTML = `
+      <div class="portrait-wrap-sm" style="--char-aura:${activeChar.auraColor}">${activeChar.svg}</div>
+      <div style="line-height:1.15;">
+        <strong style="font-size:0.85rem; color:${activeChar.auraColor}">${activeChar.name.split(' - ')[0]}</strong><br/>
+        <small style="font-size:0.72rem; color:#cbd5e1;">${activeChar.bonusStat.toUpperCase()} AKTİF</small>
+      </div>
+    `;
+
     document.getElementById('hud-info').textContent = `${ERAS[state.selectedEra].name} | ${DIFFICULTIES[state.selectedDifficulty].name}`;
     document.getElementById('hud-boosts').textContent = `Boost: ${state.activeBoosts.length}`;
 
@@ -161,7 +187,6 @@ document.querySelectorAll('.game-card').forEach(card => {
   };
 });
 
-// Tam Ekran Açma / Kapatma Kontrolü
 document.getElementById('btn-fullscreen').onclick = () => {
   const container = document.getElementById('game-container');
   if (!document.fullscreenElement) {
