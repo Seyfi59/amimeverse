@@ -21,51 +21,48 @@ export function startFpsArena(mountId, state, onGameEnd) {
   const mount = document.getElementById(mountId);
   mount.style.position = 'relative';
 
-  // GÖRDÜĞÜN GÖRSELDEKİ GİBİ CANLI PRO-HUD ARAYÜZÜ
+  // PRO-HUD & MULTI-TOUCH KONTROL ARAYÜZÜ
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:16px 20px; z-index:10; font-family:Segoe UI, sans-serif;';
+  overlay.style.cssText = 'position:absolute; inset:0; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:14px 18px; z-index:10; font-family:Segoe UI, sans-serif; touch-action:none;';
   overlay.innerHTML = `
-    <!-- ÜST PANEL: Sol Üst Kills Sayacı & Orta Can/İlerleme Barı -->
+    <!-- ÜST PANEL -->
     <div style="display:flex; justify-content:space-between; align-items:flex-start;">
       <div style="text-shadow:2px 2px 6px rgba(0,0,0,0.85);">
-        <div style="font-size:0.85rem; font-weight:800; color:#fef08a; letter-spacing:1px;">DINOSAUR • SEVİYE <span id="lvl-num">1</span></div>
-        <div style="font-size:1.45rem; font-weight:900; color:#fff;">KILLS <span id="kills-num" style="color:#ff4d4d;">00/10</span></div>
-        <div id="hp-hearts" style="font-size:1rem; margin-top:2px;">❤️❤️❤️</div>
+        <div style="font-size:0.82rem; font-weight:800; color:#fef08a; letter-spacing:1px;">DINOSAUR • SEVİYE <span id="lvl-num">1</span></div>
+        <div style="font-size:1.35rem; font-weight:900; color:#fff;">KILLS <span id="kills-num" style="color:#ff4d4d;">00/10</span></div>
+        <div id="hp-hearts" style="font-size:0.95rem; margin-top:2px;">❤️❤️❤️</div>
       </div>
 
-      <div style="flex:1; max-width:420px; margin:4px 20px;">
-        <div id="bar-label" style="text-align:center; font-size:0.78rem; font-weight:bold; color:#fff; text-shadow:1px 1px 4px #000; margin-bottom:3px;">BÖLÜM İLERLEMESİ</div>
-        <div style="width:100%; height:12px; background:rgba(0,0,0,0.65); border:2px solid rgba(255,255,255,0.45); border-radius:10px; overflow:hidden; box-shadow:0 2px 10px rgba(0,0,0,0.5);">
+      <div style="flex:1; max-width:380px; margin:4px 16px;">
+        <div id="bar-label" style="text-align:center; font-size:0.75rem; font-weight:bold; color:#fff; text-shadow:1px 1px 4px #000; margin-bottom:3px;">BÖLÜM İLERLEMESİ</div>
+        <div style="width:100%; height:11px; background:rgba(0,0,0,0.65); border:2px solid rgba(255,255,255,0.45); border-radius:10px; overflow:hidden;">
           <div id="top-progress-bar" style="width:0%; height:100%; background:linear-gradient(90deg, #84cc16, #eab308); transition:width 0.2s;"></div>
         </div>
       </div>
 
-      <div style="text-align:right; text-shadow:1px 1px 4px #000;">
-        <span id="weapon-badge" style="background:rgba(0,0,0,0.55); border:1px solid #ffd700; padding:5px 12px; border-radius:20px; font-size:0.85rem; font-weight:bold; color:#ffd700;">🗡️ Mızrak & 🪨 Sapan</span>
+      <div style="text-align:right;">
+        <span style="background:rgba(0,0,0,0.55); border:1px solid #ffd700; padding:4px 10px; border-radius:20px; font-size:0.8rem; font-weight:bold; color:#ffd700;">Multi-Touch Aktif</span>
       </div>
     </div>
 
-    <!-- ORTA NİŞANGAH & TERMAL DÜRBÜN EFEKTİ -->
-    <div id="scope-ring" style="display:none; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:230px; height:230px; border-radius:50%; border:6px solid #1e293b; box-shadow:0 0 0 2000px rgba(0,0,0,0.55), inset 0 0 35px rgba(34,197,94,0.65); background:radial-gradient(circle, rgba(34,197,94,0.18) 0%, rgba(20,83,45,0.45) 100%); pointer-events:none;"></div>
+    <!-- ORTA NİŞANGAH & TERMAL DÜRBÜN -->
+    <div id="scope-ring" style="display:none; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:220px; height:220px; border-radius:50%; border:6px solid #1e293b; box-shadow:0 0 0 2000px rgba(0,0,0,0.55), inset 0 0 35px rgba(34,197,94,0.65); background:radial-gradient(circle, rgba(34,197,94,0.18) 0%, rgba(20,83,45,0.45) 100%); pointer-events:none;"></div>
     <div id="crosshair" style="align-self:center; font-size:38px; color:#ffffff; text-shadow:0 0 12px #000, 0 0 6px #ffd700; transition:transform 0.08s;">⊕</div>
 
-    <!-- ALT PANEL: Sol Alt Analog Joystick, Orta Silah Seçici, Sağ Alt Aksiyon Butonları -->
+    <!-- ALT PANEL: Sol Alt Analog Joystick, Orta Silahlar, Sağ Alt Dürbün & Ateş -->
     <div style="display:flex; justify-content:space-between; align-items:flex-end;">
-      <!-- Sol Alt Sanal Analog Joystick -->
-      <div id="joystick-zone" style="pointer-events:auto; width:110px; height:110px; border-radius:50%; background:rgba(255,255,255,0.12); border:2px solid rgba(255,255,255,0.45); backdrop-filter:blur(4px); position:relative; display:flex; justify-content:center; align-items:center; touch-action:none;">
-        <div id="joystick-knob" style="width:44px; height:44px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #ffffff, #94a3b8); box-shadow:0 4px 12px rgba(0,0,0,0.6); pointer-events:none; transition:transform 0.05s;"></div>
+      <div id="joystick-zone" style="pointer-events:auto; width:115px; height:115px; border-radius:50%; background:rgba(255,255,255,0.14); border:2px solid rgba(255,255,255,0.5); backdrop-filter:blur(4px); position:relative; display:flex; justify-content:center; align-items:center; touch-action:none;">
+        <div id="joystick-knob" style="width:46px; height:46px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #ffffff, #94a3b8); box-shadow:0 4px 12px rgba(0,0,0,0.6); pointer-events:none;"></div>
       </div>
 
-      <!-- Orta Silah Seçim Kartları -->
-      <div style="display:flex; gap:10px; pointer-events:auto; margin-bottom:4px;">
-        <button id="btn-w-spear" style="padding:8px 16px; border-radius:8px; background:rgba(180, 83, 9, 0.85); border:2px solid #ffd700; color:#fff; font-weight:bold; cursor:pointer; font-size:0.85rem;">🗡️ MIZRAK</button>
-        <button id="btn-w-sling" style="padding:8px 16px; border-radius:8px; background:rgba(30, 41, 59, 0.75); border:1px solid rgba(255,255,255,0.4); color:#fff; font-weight:bold; cursor:pointer; font-size:0.85rem;">🏹 SAPAN</button>
+      <div style="display:flex; gap:8px; pointer-events:auto; margin-bottom:4px;">
+        <button id="btn-w-spear" style="padding:9px 14px; border-radius:10px; background:rgba(180, 83, 9, 0.88); border:2px solid #ffd700; color:#fff; font-weight:bold; cursor:pointer; font-size:0.82rem; touch-action:none;">🗡️ MIZRAK</button>
+        <button id="btn-w-sling" style="padding:9px 14px; border-radius:10px; background:rgba(30, 41, 59, 0.8); border:1px solid rgba(255,255,255,0.4); color:#fff; font-weight:bold; cursor:pointer; font-size:0.82rem; touch-action:none;">🏹 SAPAN</button>
       </div>
 
-      <!-- Sağ Alt Aksiyon Butonları (Dürbün & Büyük Ateş Butonu) -->
       <div style="display:flex; gap:12px; align-items:center; pointer-events:auto;">
-        <button id="btn-scope" style="width:58px; height:58px; border-radius:50%; background:rgba(0,0,0,0.55); border:2px solid #22c55e; color:#4ade80; font-size:1.3rem; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.5);" title="Dürbün Yakınlaştırma">🎯</button>
-        <button id="btn-fire" style="width:78px; height:78px; border-radius:50%; background:radial-gradient(circle, #ef4444, #991b1b); border:3px solid #ffffff; color:#fff; font-size:1.7rem; cursor:pointer; box-shadow:0 0 20px rgba(239,68,68,0.7);">🔥</button>
+        <button id="btn-scope" style="width:60px; height:60px; border-radius:50%; background:rgba(0,0,0,0.6); border:2px solid #22c55e; color:#4ade80; font-size:1.35rem; cursor:pointer; touch-action:none;">🎯</button>
+        <button id="btn-fire" style="width:82px; height:82px; border-radius:50%; background:radial-gradient(circle, #ef4444, #991b1b); border:3px solid #ffffff; color:#fff; font-size:1.8rem; cursor:pointer; box-shadow:0 0 22px rgba(239,68,68,0.75); touch-action:none;">🔥</button>
       </div>
     </div>
   `;
@@ -76,11 +73,9 @@ export function startFpsArena(mountId, state, onGameEnd) {
   const scene = new THREE.Scene();
   const textures = getTextures(state.selectedEra);
 
-  // Gökyüzü Kubbesi (Sky Dome) & Sıcak Atmosfer Sisi
   const skyGeo = new THREE.SphereGeometry(110, 32, 24);
   const skyMat = new THREE.MeshBasicMaterial({ map: textures.skyTex, side: THREE.BackSide });
-  const skyDome = new THREE.Mesh(skyGeo, skyMat);
-  scene.add(skyDome);
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
 
   const fogColor = state.selectedEra === 'ancient' ? '#d4a373' : era.bgColor;
   scene.fog = new THREE.FogExp2(fogColor, 0.014);
@@ -95,19 +90,15 @@ export function startFpsArena(mountId, state, onGameEnd) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
+  renderer.domElement.style.touchAction = 'none';
   mount.appendChild(renderer.domElement);
 
-  // Sıcak Gün Işığı + Güneş Halesi (God Ray Glow)
   scene.add(new THREE.HemisphereLight(0xfff3d6, 0x4a2c11, 0.95));
-
   const sunLight = new THREE.DirectionalLight(0xffdf9e, 2.3);
   sunLight.position.set(-18, 28, -35);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.width = 1024;
-  sunLight.shadow.mapSize.height = 1024;
   scene.add(sunLight);
 
-  // Sol Üst Gökyüzünde Parlayan Güneş ve Hale Halkaları
   const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(4.5, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfffbeb }));
   sunDisc.position.set(-22, 24, -75);
   const sunHalo = new THREE.Mesh(new THREE.RingGeometry(4.6, 11, 24), new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.32, side: THREE.DoubleSide }));
@@ -115,7 +106,6 @@ export function startFpsArena(mountId, state, onGameEnd) {
   sunHalo.lookAt(camera.position);
   scene.add(sunDisc, sunHalo);
 
-  // Savana Zemini
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(90, 110),
     new THREE.MeshStandardMaterial({ map: textures.groundTex, bumpMap: textures.groundTex, bumpScale: 0.18, roughness: 0.88 })
@@ -124,7 +114,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // ZEMİNDE RÜZGARDA DALGALANAN 2.500 ADET 3D SAVANA OTU (InstancedMesh)
+  // 2.500 Adet 3D Savana Otu
   const grassCount = 2500;
   const bladeGeo = new THREE.ConeGeometry(0.08, 0.85, 3);
   bladeGeo.translate(0, 0.42, 0);
@@ -146,13 +136,9 @@ export function startFpsArena(mountId, state, onGameEnd) {
   }
   scene.add(grassMesh);
 
-  // Uzaktaki Kanyon Kayalıkları ve Antik Tapınak Harabeleri
   for (let c = -3; c <= 3; c++) {
     const cliffH = 8 + Math.random() * 10;
-    const cliff = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(9, 1),
-      new THREE.MeshStandardMaterial({ map: textures.stoneTex, roughness: 0.9 })
-    );
+    const cliff = new THREE.Mesh(new THREE.DodecahedronGeometry(9, 1), new THREE.MeshStandardMaterial({ map: textures.stoneTex, roughness: 0.9 }));
     cliff.scale.set(1.6, cliffH / 8, 1.2);
     cliff.position.set(c * 16, cliffH * 0.35, -62 - Math.abs(c) * 3);
     scene.add(cliff);
@@ -161,16 +147,12 @@ export function startFpsArena(mountId, state, onGameEnd) {
   for (let i = 0; i < 8; i++) {
     const side = i % 2 === 0 ? -14 : 14;
     const zPos = 4 - Math.floor(i / 2) * 11;
-    const pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.65, 0.85, 6.5, 10),
-      new THREE.MeshStandardMaterial({ map: textures.stoneTex, bumpMap: textures.stoneTex, bumpScale: 0.08 })
-    );
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 6.5, 10), new THREE.MeshStandardMaterial({ map: textures.stoneTex, bumpMap: textures.stoneTex, bumpScale: 0.08 }));
     pillar.position.set(side, 3.25, zPos);
     pillar.castShadow = true;
     scene.add(pillar);
   }
 
-  // Gökyüzünde Süzülen Pterosaur (Uçan Dinozor) Sürüsü
   const flyers = [];
   for (let f = 0; f < 5; f++) {
     const bird = new THREE.Group();
@@ -187,7 +169,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
     flyers.push(bird);
   }
 
-  // 1. Şahıs Silahlar: Detaylı Çakmaktaşı Mızrak & Deri Sapan
+  // Silahlar
   const fpWeapons = new THREE.Group();
   const spearGroup = new THREE.Group();
   const spearShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.038, 2.0, 8), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
@@ -236,16 +218,12 @@ export function startFpsArena(mountId, state, onGameEnd) {
     }
   }
 
-  // GÖRSELDEKİ GİBİ AÇILIR ÇENELİ, SIRT DİKENLİ, KASLI DİNOZOR MODELİ
   function spawnDinosaur() {
     const dino = new THREE.Group();
     const isRaptor = Math.random() > 0.35;
     const dinoMat = new THREE.MeshStandardMaterial({
-      map: textures.scaleTex,
-      bumpMap: textures.scaleTex,
-      bumpScale: 0.09,
-      color: isRaptor ? 0x8c7355 : 0x6b533b,
-      roughness: 0.6
+      map: textures.scaleTex, bumpMap: textures.scaleTex, bumpScale: 0.09,
+      color: isRaptor ? 0x8c7355 : 0x6b533b, roughness: 0.6
     });
 
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(isRaptor ? 0.52 : 0.8, isRaptor ? 1.3 : 1.7, 10, 14), dinoMat);
@@ -253,7 +231,6 @@ export function startFpsArena(mountId, state, onGameEnd) {
     torso.position.y = 1.35;
     torso.castShadow = true;
 
-    // Sırt Dikenleri
     for (let s = 0; s < 5; s++) {
       const sp = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 4), new THREE.MeshStandardMaterial({ color: 0x3d2b1f }));
       sp.position.set(0, 1.9 - s * 0.1, 0.4 - s * 0.35);
@@ -265,7 +242,6 @@ export function startFpsArena(mountId, state, onGameEnd) {
     tail.rotation.x = -Math.PI / 2.1;
     tail.position.set(0, 1.3, -1.8);
 
-    // Üst Kafa ve Açılıp Kapanan Alt Çene (Kızıl Ağız İçi + Keskin Dişler)
     const headGroup = new THREE.Group();
     headGroup.position.set(0, 1.95, 1.15);
 
@@ -274,7 +250,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
     const mouthInner = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.25, 0.85), new THREE.MeshBasicMaterial({ color: 0x991b1b }));
     const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 0.95), dinoMat);
     lowerJaw.position.y = -0.18;
-    lowerJaw.rotation.x = 0.35; // Kükreyen açık çene
+    lowerJaw.rotation.x = 0.35;
 
     const toothMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
     for (let t = -2; t <= 2; t++) {
@@ -307,7 +283,6 @@ export function startFpsArena(mountId, state, onGameEnd) {
     dinosaurs.push(dino);
   }
 
-  // DEV T-REX BOSS FIGHT (ÜSTTEN GÖRÜNÜM)
   function startTRexBossFight() {
     isBossMode = true;
     isScoped = false;
@@ -371,7 +346,11 @@ export function startFpsArena(mountId, state, onGameEnd) {
     }
   }
 
-  // SANAL ANALOG JOYSTICK VE KLAVYE KONTROLLERİ
+  // =========================================================================
+  // GERÇEK ÇOKLU PARMAK (MULTI-TOUCH IDENTIFIER) KONTROL SİSTEMİ
+  // Parmak 1 (joyTouchId): Sol alttaki joystick ile sağa-sola / ileri-geri yürür
+  // Parmak 2 (aimTouchId): Ekrandaki herhangi bir boş alanda aşağı-yukarı & sağa-sola nişan alır!
+  // =========================================================================
   const keys = {};
   const joyVec = { x: 0, y: 0 };
   window.addEventListener('keydown', (e) => { keys[e.code] = true; });
@@ -379,9 +358,13 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   const joyZone = document.getElementById('joystick-zone');
   const joyKnob = document.getElementById('joystick-knob');
-  let joyActive = false;
+  let joyTouchId = null;
+  let aimTouchId = null;
+  let lastAimX = 0;
+  let lastAimY = 0;
+  const bossAimNdc = new THREE.Vector2(0, 0);
 
-  const updateJoystick = (clientX, clientY) => {
+  function updateJoystickFromCoords(clientX, clientY) {
     const rect = joyZone.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
@@ -391,29 +374,122 @@ export function startFpsArena(mountId, state, onGameEnd) {
     if (mag > 1) { dx /= mag; dy /= mag; }
     joyVec.x = dx;
     joyVec.y = dy;
-    joyKnob.style.transform = `translate(${dx * 32}px, ${dy * 32}px)`;
-  };
+    joyKnob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
+  }
 
-  joyZone.addEventListener('pointerdown', (e) => { joyActive = true; updateJoystick(e.clientX, e.clientY); });
-  window.addEventListener('pointermove', (e) => { if (joyActive) updateJoystick(e.clientX, e.clientY); });
-  window.addEventListener('pointerup', () => {
-    joyActive = false;
-    joyVec.x = 0; joyVec.y = 0;
-    joyKnob.style.transform = 'translate(0px, 0px)';
+  // 1. Joystick Dokunuş Başlangıcı (Sadece bu parmağın kimliğini kilitler)
+  joyZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (joyTouchId === null && e.changedTouches.length > 0) {
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoystickFromCoords(t.clientX, t.clientY);
+    }
+  }, { passive: false });
+
+  // Masaüstü fare ile joystick testi
+  let mouseJoyActive = false;
+  joyZone.addEventListener('mousedown', (e) => { mouseJoyActive = true; updateJoystickFromCoords(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', (e) => { if (mouseJoyActive) updateJoystickFromCoords(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', () => {
+    if (mouseJoyActive) {
+      mouseJoyActive = false;
+      joyVec.x = 0; joyVec.y = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    }
   });
 
-  // Silah Değiştirme & Termal Dürbün Butonları
-  document.getElementById('btn-w-spear').onclick = () => {
+  // 2. Oyun Ekranı Nişan Alma Dokunuş Başlangıcı (İkinci parmağı yakalar!)
+  renderer.domElement.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier !== joyTouchId && aimTouchId === null) {
+        aimTouchId = t.identifier;
+        lastAimX = t.clientX;
+        lastAimY = t.clientY;
+
+        // Boss modunda dokunulan yere nişan al
+        const rect = renderer.domElement.getBoundingClientRect();
+        bossAimNdc.x = ((t.clientX - rect.left) / rect.width) * 2 - 1;
+        bossAimNdc.y = -((t.clientY - rect.top) / rect.height) * 2 + 1;
+      }
+    }
+  }, { passive: false });
+
+  // 3. Global TouchMove: Hem Joystick parmağını hem Nişan parmağını AYNI ANDA okur!
+  window.addEventListener('touchmove', (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+
+      if (t.identifier === joyTouchId) {
+        updateJoystickFromCoords(t.clientX, t.clientY);
+      } else if (t.identifier === aimTouchId) {
+        const dx = t.clientX - lastAimX;
+        const dy = t.clientY - lastAimY;
+        lastAimX = t.clientX;
+        lastAimY = t.clientY;
+
+        if (!isBossMode) {
+          // Sağa-Sola ve Aşağı-Yukarı serbest kamera dönüşü
+          camera.rotation.y = THREE.MathUtils.clamp(camera.rotation.y - dx * 0.0055, -0.95, 0.95);
+          camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - dy * 0.0055, -0.65, 0.65);
+        } else {
+          const rect = renderer.domElement.getBoundingClientRect();
+          bossAimNdc.x = ((t.clientX - rect.left) / rect.width) * 2 - 1;
+          bossAimNdc.y = -((t.clientY - rect.top) / rect.height) * 2 + 1;
+        }
+      }
+    }
+  }, { passive: false });
+
+  // 4. Parmak Kalktığında Sadece Kalkan Parmağın Kimliğini Sıfırla
+  const releaseTouch = (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === joyTouchId) {
+        joyTouchId = null;
+        joyVec.x = 0;
+        joyVec.y = 0;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+      }
+      if (t.identifier === aimTouchId) {
+        aimTouchId = null;
+      }
+    }
+  };
+  window.addEventListener('touchend', releaseTouch);
+  window.addEventListener('touchcancel', releaseTouch);
+
+  // Masaüstü Fare ile Nişan Alma (Touch cihazlarda çakışmaması için sadece mouse'da çalışır)
+  renderer.domElement.addEventListener('mousemove', (e) => {
+    if (joyTouchId !== null || aimTouchId !== null) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    bossAimNdc.set(nx, ny);
+
+    if (!isBossMode) {
+      camera.rotation.y = -nx * 0.75;
+      camera.rotation.x = THREE.MathUtils.clamp(ny * 0.55, -0.6, 0.6);
+    }
+  });
+
+  // Silah Seçimi & Dürbün
+  document.getElementById('btn-w-spear').onpointerdown = (e) => {
+    e.stopPropagation();
     activeWeapon = 'spear';
     document.getElementById('btn-w-spear').style.border = '2px solid #ffd700';
     document.getElementById('btn-w-sling').style.border = '1px solid rgba(255,255,255,0.4)';
   };
-  document.getElementById('btn-w-sling').onclick = () => {
+  document.getElementById('btn-w-sling').onpointerdown = (e) => {
+    e.stopPropagation();
     activeWeapon = 'sling';
     document.getElementById('btn-w-sling').style.border = '2px solid #ffd700';
     document.getElementById('btn-w-spear').style.border = '1px solid rgba(255,255,255,0.4)';
   };
-  document.getElementById('btn-scope').onclick = () => {
+  document.getElementById('btn-scope').onpointerdown = (e) => {
+    e.stopPropagation();
     if (isBossMode) return;
     isScoped = !isScoped;
     document.getElementById('scope-ring').style.display = isScoped ? 'block' : 'none';
@@ -421,20 +497,9 @@ export function startFpsArena(mountId, state, onGameEnd) {
     camera.updateProjectionMatrix();
   };
 
-  // Nişan Alma & Ateş Etme
-  const mouseNdc = new THREE.Vector2(0, 0);
-  let lastTouchX = null, lastTouchY = null; renderer.domElement.addEventListener('touchstart', (e) => { if (e.touches.length > 0) { lastTouchX = e.touches[0].clientX; lastTouchY = e.touches[0].clientY; } }, { passive: true }); renderer.domElement.addEventListener('touchmove', (e) => { if (!isBossMode && e.touches.length > 0 && lastTouchX !== null) { const dx = e.touches[0].clientX - lastTouchX; const dy = e.touches[0].clientY - lastTouchY; lastTouchX = e.touches[0].clientX; lastTouchY = e.touches[0].clientY; camera.rotation.y = THREE.MathUtils.clamp(camera.rotation.y - dx * 0.0045, -0.85, 0.85); camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - dy * 0.0035, -0.45, 0.45); } }, { passive: true }); renderer.domElement.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return;
-    const rect = renderer.domElement.getBoundingClientRect();
-    mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    if (!isBossMode) {
-      camera.rotation.y = -mouseNdc.x * 0.65;
-      camera.rotation.x = THREE.MathUtils.clamp(mouseNdc.y * 0.35, -0.35, 0.4);
-    }
-  });
-
+  // Ateş Etme Fonksiyonu
   const raycaster = new THREE.Raycaster();
-  function fireWeapon(e) {
+  function fireWeapon() {
     if (isGameOver) return;
     const now = performance.now();
     if (now - lastShotTime < fireCooldown) return;
@@ -484,12 +549,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
         }
       }
     } else {
-      const rect = renderer.domElement.getBoundingClientRect();
-      if (e && e.clientX) {
-        mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      }
-      raycaster.setFromCamera(mouseNdc, camera);
+      raycaster.setFromCamera(bossAimNdc, camera);
       const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1);
       const targetPoint = new THREE.Vector3();
       raycaster.ray.intersectPlane(plane, targetPoint);
@@ -506,8 +566,19 @@ export function startFpsArena(mountId, state, onGameEnd) {
     }
   }
 
-  renderer.domElement.addEventListener('pointerdown', fireWeapon);
-  document.getElementById('btn-fire').onpointerdown = () => fireWeapon(null);
+  // Büyük Ateş Butonu (Multi-touch uyumlu: joystick basılıyken ateş eder)
+  document.getElementById('btn-fire').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    fireWeapon();
+  }, { passive: false });
+  document.getElementById('btn-fire').addEventListener('mousedown', (e) => {
+    e.stopPropagation();
+    fireWeapon();
+  });
+  renderer.domElement.addEventListener('mousedown', () => {
+    if (joyTouchId === null && aimTouchId === null) fireWeapon();
+  });
 
   const spawnInterval = setInterval(() => {
     if (!isGameOver && !isBossMode) spawnDinosaur();
@@ -536,7 +607,6 @@ export function startFpsArena(mountId, state, onGameEnd) {
     animId = requestAnimationFrame(animate);
     tick += 0.06;
 
-    // Gökyüzündeki Pterosaur kuşlarının kanat çırpması
     flyers.forEach((f, idx) => {
       f.position.x += f.userData.speed;
       if (f.position.x > 28) f.position.x = -28;
@@ -592,7 +662,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
     }
 
     if (!isBossMode) {
-      let moveX = joyVec.x * 0.18;
+      let moveX = joyVec.x * 0.19;
       if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 0.17;
       if (keys['KeyD'] || keys['ArrowRight']) moveX += 0.17;
 
@@ -695,8 +765,15 @@ export function startFpsArena(mountId, state, onGameEnd) {
     if (hasDoubleGold) earnedGold *= 2;
 
     const endBox = document.createElement('div');
-    endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.92); border:2px solid #ffd700; padding:28px 46px; border-radius:14px; text-align:center; color:#ffd700; font-size:22px; font-weight:bold; z-index:20;';
-    endBox.style.pointerEvents = "auto"; endBox.innerHTML = `🦖 ANTİK AV TAMAMLANDI!<br/><br/>Seviye: ${level} | Skor: ${score} | Altın: +${earnedGold} 🪙<div style="display:flex; gap:10px; justify-content:center; margin-top:16px;"><button onclick="document.getElementById('btn-restart-game').click()" style="padding:10px 18px; border-radius:8px; background:#f59e0b; color:#000; border:none; font-weight:bold; cursor:pointer;">🔄 Tekrar Oyna</button><button onclick="document.getElementById('btn-back-lobby').click()" style="padding:10px 18px; border-radius:8px; background:#ef4444; color:#fff; border:none; font-weight:bold; cursor:pointer;">🚪 Çıkış</button></div>`;
+    endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.92); border:2px solid #ffd700; padding:26px 40px; border-radius:16px; text-align:center; color:#ffd700; font-size:20px; font-weight:bold; z-index:30; pointer-events:auto;';
+    endBox.innerHTML = `
+      🦖 ANTİK AV TAMAMLANDI!<br/><br/>
+      Seviye: ${level} | Skor: ${score} | Altın: +${earnedGold} 🪙
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:16px;">
+        <button onclick="document.getElementById('btn-restart-game').click()" style="padding:10px 18px; border-radius:8px; background:#f59e0b; color:#000; border:none; font-weight:bold; cursor:pointer;">🔄 Tekrar Oyna</button>
+        <button onclick="document.getElementById('btn-back-lobby').click()" style="padding:10px 18px; border-radius:8px; background:#ef4444; color:#fff; border:none; font-weight:bold; cursor:pointer;">🚪 Çıkış</button>
+      </div>
+    `;
     mount.appendChild(endBox);
 
     onGameEnd(earnedGold);
