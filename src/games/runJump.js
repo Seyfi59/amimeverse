@@ -20,26 +20,28 @@ export function startRunJump(mountId, state, onGameEnd) {
   const mount = document.getElementById(mountId);
   mount.style.position = 'relative';
 
-  // HUD ve Mobil Yön/Zıplama Butonları
+  // HUD: Sol Alt Analog Joystick + Sağ Alt Zıplama Butonu
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:14px; z-index:10;';
+  overlay.style.cssText = 'position:absolute; inset:0; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:14px 18px; z-index:10; touch-action:none;';
   overlay.innerHTML = `
     <div style="display:flex; justify-content:space-between; font-weight:bold; text-shadow:1px 1px 4px #000; font-size:0.95rem;">
       <span id="rj-score">Skor: 0</span>
-      <span>${state.selectedChar === 'kuro' ? '🥷 Çift Zıplama Aktif' : 'A/D: İleri-Geri • Space: Zıpla (Yaratıkların Üstüne Atla!)'}</span>
+      <span>${state.selectedChar === 'kuro' ? '🥷 Çift Zıplama Aktif' : '🕹️ Joystick: İleri-Geri • ▲ Zıpla'}</span>
     </div>
-    <div style="display:flex; justify-content:space-between; pointer-events:auto;">
-      <div style="display:flex; gap:10px;">
-        <button id="rj-left" style="width:86px; height:62px; border-radius:14px; background:rgba(255,255,255,0.22); font-size:1rem; color:#fff; border:1px solid #fff; font-weight:bold;">◀ GERİ</button>
-        <button id="rj-right" style="width:86px; height:62px; border-radius:14px; background:rgba(255,255,255,0.22); font-size:1rem; color:#fff; border:1px solid #fff; font-weight:bold;">İLERİ ▶</button>
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; pointer-events:auto; padding-bottom:6px;">
+      <!-- SOL ALT: Sanal Analog Joystick -->
+      <div id="rj-joy-zone" style="width:115px; height:115px; border-radius:50%; background:rgba(255,255,255,0.14); border:2px solid #00f3ff; backdrop-filter:blur(4px); position:relative; display:flex; justify-content:center; align-items:center; touch-action:none;">
+        <div id="rj-joy-knob" style="width:46px; height:46px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #ffffff, #94a3b8); box-shadow:0 4px 12px rgba(0,0,0,0.6); pointer-events:none;"></div>
       </div>
-      <button id="rj-jump" style="width:115px; height:64px; border-radius:14px; font-size:1.05rem; background:${era.accent}; color:#fff; border:1px solid #fff; font-weight:bold;">▲ ZIPLA</button>
+
+      <!-- SAĞ ALT: Zıplama Butonu -->
+      <button id="rj-jump" style="width:118px; height:82px; border-radius:22px; background:${era.accent}; border:3px solid #fff; color:#fff; font-weight:bold; font-size:1.1rem; box-shadow:0 0 18px rgba(0,0,0,0.6); touch-action:none;">▲ ZIPLA</button>
     </div>
   `;
   mount.appendChild(overlay);
 
-  const width = 800;
-  const height = 450;
+  const width = 1280;
+  const height = 720;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(era.bgColor);
   scene.fog = new THREE.FogExp2(era.bgColor, 0.025);
@@ -57,53 +59,36 @@ export function startRunJump(mountId, state, onGameEnd) {
   dirLight.position.set(5, 14, 8);
   scene.add(dirLight);
 
-  // 3D Koşu Platformu ve Arka Plan Sütunları
-  const ground = new THREE.Mesh(
-    new THREE.BoxGeometry(36, 1, 6),
-    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
-  );
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(36, 1, 6), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 }));
   ground.position.y = -0.5;
   scene.add(ground);
 
-  const trackLine = new THREE.Mesh(
-    new THREE.BoxGeometry(36, 0.08, 0.15),
-    new THREE.MeshBasicMaterial({ color: era.accent })
-  );
+  const trackLine = new THREE.Mesh(new THREE.BoxGeometry(36, 0.08, 0.15), new THREE.MeshBasicMaterial({ color: era.accent }));
   trackLine.position.set(0, 0.02, 2.2);
   scene.add(trackLine);
 
   const pillars = [];
   for (let i = 0; i < 8; i++) {
-    const p = new THREE.Mesh(
-      new THREE.BoxGeometry(0.8, 7, 0.8),
-      new THREE.MeshStandardMaterial({ color: era.secondary, emissive: era.secondary, emissiveIntensity: 0.2 })
-    );
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.8, 7, 0.8), new THREE.MeshStandardMaterial({ color: era.secondary, emissive: era.secondary, emissiveIntensity: 0.2 }));
     p.position.set(-14 + i * 4.5, 3.5, -3.5);
     scene.add(p);
     pillars.push(p);
   }
 
-  // 3D Anime Kahramanı (Sağa doğru koşar pozisyonda)
   const hero = create3DAnimeCharacter(state.selectedChar, isOverdrive);
   hero.rotation.y = -Math.PI / 2;
   hero.position.set(-4.5, 0, 0);
   scene.add(hero);
 
-  // Kalkan Küresi
-  const shieldSphere = new THREE.Mesh(
-    new THREE.SphereGeometry(1.3, 16, 16),
-    new THREE.MeshBasicMaterial({ color: 0x00f3ff, wireframe: true, transparent: true, opacity: 0.45 })
-  );
+  const shieldSphere = new THREE.Mesh(new THREE.SphereGeometry(1.3, 16, 16), new THREE.MeshBasicMaterial({ color: 0x00f3ff, wireframe: true, transparent: true, opacity: 0.45 }));
   shieldSphere.position.y = 1.0;
   shieldSphere.visible = hasShield;
   hero.add(shieldSphere);
 
-  // Fizik ve Kontrol Değişkenleri
   const maxJumps = state.selectedChar === 'kuro' ? 2 : 1;
   let jumpCount = 0;
   let velY = 0;
   const gravity = state.selectedEra === 'postmodern' ? -0.014 : -0.018;
-  let moveDir = 0;
   const keys = {};
 
   const triggerJump = () => {
@@ -123,34 +108,68 @@ export function startRunJump(mountId, state, onGameEnd) {
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-  document.getElementById('rj-left').onpointerdown = () => moveDir = -1;
-  document.getElementById('rj-left').onpointerup = () => moveDir = 0;
-  document.getElementById('rj-right').onpointerdown = () => moveDir = 1;
-  document.getElementById('rj-right').onpointerup = () => moveDir = 0;
-  document.getElementById('rj-jump').onpointerdown = triggerJump;
+  // Multi-Touch Analog Joystick
+  const joyZone = document.getElementById('rj-joy-zone');
+  const joyKnob = document.getElementById('rj-joy-knob');
+  let joyTouchId = null;
+  let joyX = 0;
 
-  if (isOverdrive) {
-    setTimeout(() => { isOverdrive = false; }, 10000);
+  function updateJoy(cx, cy) {
+    const rect = joyZone.getBoundingClientRect();
+    let dx = (cx - (rect.left + rect.width / 2)) / (rect.width / 2);
+    let dy = (cy - (rect.top + rect.height / 2)) / (rect.height / 2);
+    const mag = Math.hypot(dx, dy);
+    if (mag > 1) { dx /= mag; dy /= mag; }
+    joyX = dx;
+    joyKnob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
   }
 
-  // Engeller, Yaratıklar ve Altınlar
+  joyZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (joyTouchId === null && e.changedTouches.length > 0) {
+      joyTouchId = e.changedTouches[0].identifier;
+      updateJoy(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+    }
+  }, { passive: false });
+
+  window.addEventListener('touchmove', (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === joyTouchId) {
+        updateJoy(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+      }
+    }
+  }, { passive: false });
+
+  const endJoy = (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === joyTouchId) {
+        joyTouchId = null;
+        joyX = 0;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+      }
+    }
+  };
+  window.addEventListener('touchend', endJoy);
+  window.addEventListener('touchcancel', endJoy);
+
+  document.getElementById('rj-jump').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); triggerJump(); }, { passive: false });
+  document.getElementById('rj-jump').addEventListener('mousedown', (e) => { e.stopPropagation(); triggerJump(); });
+
+  if (isOverdrive) setTimeout(() => { isOverdrive = false; }, 10000);
+
   const entities = [];
   const spawnTimer = setInterval(() => {
     if (isGameOver) return;
     const roll = Math.random();
 
     if (roll < 0.45) {
-      // 3D Dikenli Tuzak Engeli
-      const obs = new THREE.Mesh(
-        new THREE.ConeGeometry(0.55, 1.35, 6),
-        new THREE.MeshStandardMaterial({ color: era.secondary, emissive: era.secondary, emissiveIntensity: 0.4 })
-      );
+      const obs = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.35, 6), new THREE.MeshStandardMaterial({ color: era.secondary, emissive: era.secondary, emissiveIntensity: 0.4 }));
       obs.position.set(11, 0.68, 0);
       obs.userData = { kind: 'obstacle' };
       scene.add(obs);
       entities.push(obs);
     } else if (roll < 0.85) {
-      // 3D Boynuzlu Yaratık (Üstüne zıplanabilir!)
       const monster = new THREE.Group();
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 12), new THREE.MeshStandardMaterial({ color: 0xff1e56, emissive: 0x900c3f, emissiveIntensity: 0.4 }));
       const horn = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 5), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
@@ -163,12 +182,8 @@ export function startRunJump(mountId, state, onGameEnd) {
       entities.push(monster);
     }
 
-    // Altın Küre
     if (Math.random() > 0.35) {
-      const coin = new THREE.Mesh(
-        new THREE.TorusGeometry(0.32, 0.1, 8, 16),
-        new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffa500, emissiveIntensity: 0.6 })
-      );
+      const coin = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.1, 8, 16), new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffa500, emissiveIntensity: 0.6 }));
       coin.position.set(12.2, 1.5 + Math.random() * 1.8, 0);
       coin.userData = { kind: 'coin' };
       scene.add(coin);
@@ -176,10 +191,7 @@ export function startRunJump(mountId, state, onGameEnd) {
     }
   }, Math.max(750, 1450 / diff.speedMult));
 
-  let score = 0;
-  let isGameOver = false;
-  let animId;
-  let runCycle = 0;
+  let score = 0, isGameOver = false, animId, runCycle = 0;
   const worldSpeed = 0.13 * diff.speedMult;
 
   function animate() {
@@ -188,13 +200,11 @@ export function startRunJump(mountId, state, onGameEnd) {
     runCycle += 0.22;
     score += 0.25 * diff.rewardMult;
 
-    // İleri / Geri Hareket
-    let vx = 0;
-    if (keys['ArrowLeft'] || keys['KeyA'] || moveDir === -1) vx = -0.11;
-    if (keys['ArrowRight'] || keys['KeyD'] || moveDir === 1) vx = 0.11;
+    let vx = joyX * 0.14;
+    if (keys['ArrowLeft'] || keys['KeyA']) vx -= 0.12;
+    if (keys['ArrowRight'] || keys['KeyD']) vx += 0.12;
     hero.position.x = THREE.MathUtils.clamp(hero.position.x + vx, -7.2, 5.5);
 
-    // Dikey Fizik (Zıplama ve Yerçekimi)
     hero.position.y += velY;
     if (hero.position.y > 0) {
       velY += gravity;
@@ -205,7 +215,6 @@ export function startRunJump(mountId, state, onGameEnd) {
       jumpCount = 0;
       hero.rotation.z = 0;
       hero.userData.weaponPivot.rotation.x = 0;
-      // Koşu Bacak Animasyonu
       hero.userData.leftLeg.rotation.x = Math.sin(runCycle) * 0.7;
       hero.userData.rightLeg.rotation.x = -Math.sin(runCycle) * 0.7;
     }
@@ -213,13 +222,11 @@ export function startRunJump(mountId, state, onGameEnd) {
     hero.userData.cape.rotation.x = 0.35 + Math.sin(runCycle) * 0.15;
     hero.userData.auraRing.rotation.z += 0.05;
 
-    // Arka plan sütunları kaydırma
     pillars.forEach(p => {
       p.position.x -= worldSpeed * 0.6;
       if (p.position.x < -16) p.position.x = 16;
     });
 
-    // Engel, Yaratık ve Altın Güncelleme
     for (let i = entities.length - 1; i >= 0; i--) {
       const ent = entities[i];
       ent.position.x -= worldSpeed * (ent.userData.kind === 'monster' ? 1.15 : 1.0);
@@ -242,7 +249,6 @@ export function startRunJump(mountId, state, onGameEnd) {
           continue;
         }
 
-        // Yaratık kafasına zıplama (Stomp) kontrolü
         if (ent.userData.kind === 'monster' && velY < 0 && dy > 0.25) {
           sound.playHit(5);
           velY = 0.28;
@@ -284,18 +290,18 @@ export function startRunJump(mountId, state, onGameEnd) {
     if (hasDoubleGold) earnedGold *= 2;
 
     const endBox = document.createElement('div');
-    endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.9); border:2px solid #00f3ff; padding:25px 40px; border-radius:14px; text-align:center; color:#ffd700; font-size:20px; font-weight:bold; z-index:20;';
-    endBox.style.pointerEvents = "auto"; endBox.innerHTML = `🏃‍♂️ BOYUT KOŞUSU BİTTİ!<br/><br/>Skor: ${Math.floor(score)} | Altın: +${earnedGold} 🪙<div style="display:flex; gap:10px; justify-content:center; margin-top:16px;"><button onclick="document.getElementById('btn-restart-game').click()" style="padding:10px 18px; border-radius:8px; background:#f59e0b; color:#000; border:none; font-weight:bold; cursor:pointer;">🔄 Tekrar Oyna</button><button onclick="document.getElementById('btn-back-lobby').click()" style="padding:10px 18px; border-radius:8px; background:#ef4444; color:#fff; border:none; font-weight:bold; cursor:pointer;">🚪 Çıkış</button></div>`;
+    endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.92); border:2px solid #00f3ff; padding:25px 40px; border-radius:14px; text-align:center; color:#ffd700; font-size:20px; font-weight:bold; z-index:20; pointer-events:auto;';
+    endBox.innerHTML = `
+      🏃‍♂️ BOYUT KOŞUSU BİTTİ!<br/><br/>
+      Skor: ${Math.floor(score)} | Altın: +${earnedGold} 🪙
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:16px;">
+        <button onclick="document.getElementById('btn-restart-game').click()" style="padding:10px 18px; border-radius:8px; background:#f59e0b; color:#000; border:none; font-weight:bold; cursor:pointer;">🔄 Tekrar Oyna</button>
+        <button onclick="document.getElementById('btn-back-lobby').click()" style="padding:10px 18px; border-radius:8px; background:#ef4444; color:#fff; border:none; font-weight:bold; cursor:pointer;">🚪 Çıkış</button>
+      </div>
+    `;
     mount.appendChild(endBox);
-
     onGameEnd(earnedGold);
   }
 
-  return () => {
-    isGameOver = true;
-    sound.stopMusic();
-    clearInterval(spawnTimer);
-    cancelAnimationFrame(animId);
-    renderer.dispose();
-  };
+  return () => { isGameOver = true; sound.stopMusic(); clearInterval(spawnTimer); cancelAnimationFrame(animId); renderer.dispose(); };
 }

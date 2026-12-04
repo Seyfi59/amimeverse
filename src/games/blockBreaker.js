@@ -20,23 +20,22 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   const mount = document.getElementById(mountId);
   mount.style.position = 'relative';
 
-  // HUD ve Sol El Hareket / Sağ El Savurma Düzeni
+  // HUD: Sol Alt Sanal Analog Joystick + Sağ Alt Kılıç Savurma Butonu
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:absolute; inset:0; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:14px 18px; z-index:10; touch-action:none;';
   overlay.innerHTML = `
     <div style="display:flex; justify-content:space-between; font-weight:bold; text-shadow:1px 1px 4px #000; font-size:0.95rem;">
       <span id="bb-score">Skor: 0 | Kalan Blok: 28</span>
-      <span style="color:#ffd700;">👈 Sol El: Hareket • 👉 Sağ El: Kılıç Savur</span>
+      <span style="color:#ffd700;">🕹️ Joystick: Hareket • ⚔️ Sağ El: Savur</span>
     </div>
     <div style="display:flex; justify-content:space-between; align-items:flex-end; pointer-events:auto; padding-bottom:6px;">
-      <!-- SOL EL: Sadece Sağa-Sola Hareket Pedleri -->
-      <div style="display:flex; gap:10px;">
-        <button id="bb-left" style="width:92px; height:68px; border-radius:16px; background:rgba(255,255,255,0.18); border:2px solid #00f3ff; color:#fff; font-weight:bold; font-size:1.15rem; touch-action:none;">◀ SOL</button>
-        <button id="bb-right" style="width:92px; height:68px; border-radius:16px; background:rgba(255,255,255,0.18); border:2px solid #00f3ff; color:#fff; font-weight:bold; font-size:1.15rem; touch-action:none;">SAĞ ▶</button>
+      <!-- SOL ALT: Sanal Analog Joystick -->
+      <div id="bb-joy-zone" style="width:115px; height:115px; border-radius:50%; background:rgba(255,255,255,0.14); border:2px solid #00f3ff; backdrop-filter:blur(4px); position:relative; display:flex; justify-content:center; align-items:center; touch-action:none;">
+        <div id="bb-joy-knob" style="width:46px; height:46px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #ffffff, #94a3b8); box-shadow:0 4px 12px rgba(0,0,0,0.6); pointer-events:none;"></div>
       </div>
 
-      <!-- SAĞ EL: Sadece Kılıç / Asa Savurma Butonu -->
-      <button id="bb-swing" style="width:124px; height:76px; border-radius:20px; background:radial-gradient(circle, #ef4444, #991b1b); border:3px solid #ffd700; color:#fff; font-weight:bold; font-size:1.05rem; box-shadow:0 0 18px rgba(239,68,68,0.65); touch-action:none;">⚔️ SAVUR</button>
+      <!-- SAĞ ALT: Kılıç / Asa Savurma Butonu -->
+      <button id="bb-swing" style="width:118px; height:82px; border-radius:22px; background:radial-gradient(circle, #ef4444, #991b1b); border:3px solid #ffd700; color:#fff; font-weight:bold; font-size:1.05rem; box-shadow:0 0 18px rgba(239,68,68,0.65); touch-action:none;">⚔️ SAVUR</button>
     </div>
   `;
   mount.appendChild(overlay);
@@ -135,39 +134,61 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     }
   }
 
-  // =========================================================================
-  // SOL EL HAREKET / SAĞ EL SAVURMA (BAĞIMSIZ MULTI-TOUCH KONTROLÜ)
-  // =========================================================================
+  // ANALOG JOYSTICK + MULTI-TOUCH KONTROLÜ
   const hitRange = hasOverdrive ? 2.5 : 1.75;
-  let moveDir = 0;
-  let leftTouchId = null;
-  let lastLeftX = 0;
+  const joyZone = document.getElementById('bb-joy-zone');
+  const joyKnob = document.getElementById('bb-joy-knob');
+  const btnSwing = document.getElementById('bb-swing');
+  let joyTouchId = null;
+  let joyX = 0;
   const keys = {};
 
-  window.addEventListener('keydown', (e) => {
-    keys[e.code] = true;
-    if (e.code === 'Space') { sound.playLaser(); triggerSwordSwing(); }
-  });
-  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  function updateJoy(cx, cy) {
+    const rect = joyZone.getBoundingClientRect();
+    let dx = (cx - (rect.left + rect.width / 2)) / (rect.width / 2);
+    let dy = (cy - (rect.top + rect.height / 2)) / (rect.height / 2);
+    const mag = Math.hypot(dx, dy);
+    if (mag > 1) { dx /= mag; dy /= mag; }
+    joyX = dx;
+    joyKnob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
+  }
 
-  const btnLeft = document.getElementById('bb-left');
-  const btnRight = document.getElementById('bb-right');
-  const btnSwing = document.getElementById('bb-swing');
+  joyZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (joyTouchId === null && e.changedTouches.length > 0) {
+      joyTouchId = e.changedTouches[0].identifier;
+      updateJoy(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+    }
+  }, { passive: false });
 
-  // Sol & Sağ Yön Butonları (Touch + Mouse)
-  btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); moveDir = -1; }, { passive: false });
-  btnLeft.addEventListener('touchend', (e) => { e.preventDefault(); if (moveDir === -1) moveDir = 0; });
-  btnLeft.addEventListener('mousedown', (e) => { e.stopPropagation(); moveDir = -1; });
-  btnLeft.addEventListener('mouseup', () => { if (moveDir === -1) moveDir = 0; });
-  btnLeft.addEventListener('mouseleave', () => { if (moveDir === -1) moveDir = 0; });
+  window.addEventListener('touchmove', (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === joyTouchId) {
+        updateJoy(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+      }
+    }
+  }, { passive: false });
 
-  btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); moveDir = 1; }, { passive: false });
-  btnRight.addEventListener('touchend', (e) => { e.preventDefault(); if (moveDir === 1) moveDir = 0; });
-  btnRight.addEventListener('mousedown', (e) => { e.stopPropagation(); moveDir = 1; });
-  btnRight.addEventListener('mouseup', () => { if (moveDir === 1) moveDir = 0; });
-  btnRight.addEventListener('mouseleave', () => { if (moveDir === 1) moveDir = 0; });
+  const endJoy = (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === joyTouchId) {
+        joyTouchId = null;
+        joyX = 0;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+      }
+    }
+  };
+  window.addEventListener('touchend', endJoy);
+  window.addEventListener('touchcancel', endJoy);
 
-  // Sağ El Savur Butonu (Sadece kılıç savurur, karakterin yerini değiştirmez!)
+  // Masaüstü fare ile joystick testi
+  let mouseJoy = false;
+  joyZone.addEventListener('mousedown', (e) => { e.stopPropagation(); mouseJoy = true; updateJoy(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', (e) => { if (mouseJoy) updateJoy(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', () => { if (mouseJoy) { mouseJoy = false; joyX = 0; joyKnob.style.transform = 'translate(0px, 0px)'; } });
+
+  // Sağ El Savur Butonu & Ekran Sağ Yarısı
   btnSwing.addEventListener('touchstart', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -180,62 +201,26 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     triggerSwordSwing();
   });
 
-  // Ekranın Sol Yarısına Dokunma -> Sadece Sağa-Sola Kaydırır
-  // Ekranın Sağ Yarısına Dokunma -> Sadece Kılıç Savurur!
   renderer.domElement.addEventListener('touchstart', (e) => {
     e.preventDefault();
-    const rect = renderer.domElement.getBoundingClientRect();
-    const midX = rect.left + rect.width / 2;
-
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      const t = e.changedTouches[i];
-      if (t.clientX < midX) {
-        // Sol ekran dokunuşu: hareket parmağı olarak kilitle
-        if (leftTouchId === null) {
-          leftTouchId = t.identifier;
-          lastLeftX = t.clientX;
-        }
-      } else {
-        // Sağ ekran dokunuşu: sadece kılıç savur
-        sound.playLaser();
-        triggerSwordSwing();
-      }
-    }
+    sound.playLaser();
+    triggerSwordSwing();
   }, { passive: false });
 
-  window.addEventListener('touchmove', (e) => {
-    if (leftTouchId === null) return;
-    const rect = renderer.domElement.getBoundingClientRect();
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      const t = e.changedTouches[i];
-      if (t.identifier === leftTouchId) {
-        const dx = t.clientX - lastLeftX;
-        lastLeftX = t.clientX;
-        const worldDelta = (dx / rect.width) * 16;
-        hero.position.x = THREE.MathUtils.clamp(hero.position.x + worldDelta, -6.8, 6.8);
-      }
-    }
-  }, { passive: false });
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'Space') { sound.playLaser(); triggerSwordSwing(); }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-  const endLeftTouch = (e) => {
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === leftTouchId) {
-        leftTouchId = null;
-      }
-    }
-  };
-  window.addEventListener('touchend', endLeftTouch);
-  window.addEventListener('touchcancel', endLeftTouch);
-
-  // Masaüstü Fare Desteği: Fare hareketi karakteri yürütür, sol tık kılıç savurur
   renderer.domElement.addEventListener('mousemove', (e) => {
+    if (mouseJoy || joyTouchId !== null) return;
     const rect = renderer.domElement.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     hero.position.x = THREE.MathUtils.clamp(nx * 7.2, -6.8, 6.8);
   });
   renderer.domElement.addEventListener('mousedown', () => {
-    sound.playLaser();
-    triggerSwordSwing();
+    if (!mouseJoy) { sound.playLaser(); triggerSwordSwing(); }
   });
 
   let score = 0, hitCounter = 0, isGameOver = false, animId, tick = 0;
@@ -245,7 +230,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     animId = requestAnimationFrame(animate);
     tick += 0.08;
 
-    let vx = moveDir * 0.24;
+    let vx = joyX * 0.28;
     if (keys['ArrowLeft'] || keys['KeyA']) vx -= 0.24;
     if (keys['ArrowRight'] || keys['KeyD']) vx += 0.24;
     hero.position.x = THREE.MathUtils.clamp(hero.position.x + vx, -6.8, 6.8);
