@@ -1,16 +1,18 @@
 ﻿import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://bxjjmwokbsxfcinmzdhw.supabase.co';
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_PpneX6ItuQwBtX1TeC8XqA_rI2PSIFP';
 
-const isConfigured = supabaseUrl && supabaseUrl.startsWith('http') && supabaseKey && supabaseKey.length > 20;
-export const supabase = isConfigured ? createClient(supabaseUrl, supabaseKey) : null;
+export const supabase = (supabaseUrl && supabaseAnonKey)
+  ? createClient(supabaseUrl, supabaseAnonKey)
+  : null;
 
 export async function submitOnlineScore(playerName, gameMode, era, score) {
-  if (!supabase || score <= 0) return;
-  await supabase.from('leaderboard').insert([
-    { player_name: playerName || 'Adsız Kahraman', game_mode: gameMode, era: era, score: Math.floor(score) }
-  ]);
+  if (!supabase) return null;
+  const { error } = await supabase
+    .from('leaderboard')
+    .insert([{ player_name: playerName, game_mode: gameMode, era, score }]);
+  if (error) console.error('Skor gönderme hatası:', error.message);
 }
 
 export async function fetchTopScores() {
@@ -20,5 +22,9 @@ export async function fetchTopScores() {
     .select('*')
     .order('score', { ascending: false })
     .limit(8);
-  return error ? [] : data;
+  if (error) {
+    console.error('Skor çekme hatası:', error.message);
+    return [];
+  }
+  return data || [];
 }
