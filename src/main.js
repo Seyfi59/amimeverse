@@ -503,3 +503,4 @@ if (currentUser) {
 } else {
   renderUI();
 }
+
