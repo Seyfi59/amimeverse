@@ -1,6 +1,7 @@
-﻿import Phaser from 'phaser';
+﻿import * as THREE from 'three';
 import { ERAS, DIFFICULTIES } from '../themes/eras.js';
 import { sound } from '../audio/soundEngine.js';
+import { create3DAnimeCharacter } from '../characters/anime3DBuilder.js';
 
 export function startRunJump(mountId, state, onGameEnd) {
   const era = ERAS[state.selectedEra];
@@ -16,232 +17,285 @@ export function startRunJump(mountId, state, onGameEnd) {
     if (idx !== -1) state.activeBoosts.splice(idx, 1);
   });
 
+  const mount = document.getElementById(mountId);
+  mount.style.position = 'relative';
+
+  // HUD ve Mobil Yön/Zıplama Butonları
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:14px; z-index:10;';
+  overlay.innerHTML = `
+    <div style="display:flex; justify-content:space-between; font-weight:bold; text-shadow:1px 1px 4px #000; font-size:0.95rem;">
+      <span id="rj-score">Skor: 0</span>
+      <span>${state.selectedChar === 'kuro' ? '🥷 Çift Zıplama Aktif' : 'A/D: İleri-Geri • Space: Zıpla (Yaratıkların Üstüne Atla!)'}</span>
+    </div>
+    <div style="display:flex; justify-content:space-between; pointer-events:auto;">
+      <div style="display:flex; gap:10px;">
+        <button id="rj-left" style="padding:10px 16px; border-radius:8px; background:rgba(255,255,255,0.2); color:#fff; border:1px solid #fff; font-weight:bold;">◀ GERİ</button>
+        <button id="rj-right" style="padding:10px 16px; border-radius:8px; background:rgba(255,255,255,0.2); color:#fff; border:1px solid #fff; font-weight:bold;">İLERİ ▶</button>
+      </div>
+      <button id="rj-jump" style="padding:10px 22px; border-radius:8px; background:${era.accent}; color:#fff; border:1px solid #fff; font-weight:bold;">▲ ZIPLA</button>
+    </div>
+  `;
+  mount.appendChild(overlay);
+
+  const width = 800;
+  const height = 450;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(era.bgColor);
+  scene.fog = new THREE.FogExp2(era.bgColor, 0.025);
+
+  const camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 100);
+  camera.position.set(0, 4.2, 11.5);
+  camera.lookAt(0, 1.8, 0);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(width, height);
+  mount.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
+  dirLight.position.set(5, 14, 8);
+  scene.add(dirLight);
+
+  // 3D Koşu Platformu ve Arka Plan Sütunları
+  const ground = new THREE.Mesh(
+    new THREE.BoxGeometry(36, 1, 6),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+  );
+  ground.position.y = -0.5;
+  scene.add(ground);
+
+  const trackLine = new THREE.Mesh(
+    new THREE.BoxGeometry(36, 0.08, 0.15),
+    new THREE.MeshBasicMaterial({ color: era.accent })
+  );
+  trackLine.position.set(0, 0.02, 2.2);
+  scene.add(trackLine);
+
+  const pillars = [];
+  for (let i = 0; i < 8; i++) {
+    const p = new THREE.Mesh(
+      new THREE.BoxGeometry(0.8, 7, 0.8),
+      new THREE.MeshStandardMaterial({ color: era.secondary, emissive: era.secondary, emissiveIntensity: 0.2 })
+    );
+    p.position.set(-14 + i * 4.5, 3.5, -3.5);
+    scene.add(p);
+    pillars.push(p);
+  }
+
+  // 3D Anime Kahramanı (Sağa doğru koşar pozisyonda)
+  const hero = create3DAnimeCharacter(state.selectedChar, isOverdrive);
+  hero.rotation.y = -Math.PI / 2;
+  hero.position.set(-4.5, 0, 0);
+  scene.add(hero);
+
+  // Kalkan Küresi
+  const shieldSphere = new THREE.Mesh(
+    new THREE.SphereGeometry(1.3, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0x00f3ff, wireframe: true, transparent: true, opacity: 0.45 })
+  );
+  shieldSphere.position.y = 1.0;
+  shieldSphere.visible = hasShield;
+  hero.add(shieldSphere);
+
+  // Fizik ve Kontrol Değişkenleri
   const maxJumps = state.selectedChar === 'kuro' ? 2 : 1;
   let jumpCount = 0;
-  let score = 0;
-  let isGameOver = false;
-  let gameInstance = null;
-  let moveDir = 0; // -1 sol, 1 sağ, 0 durgun
-  const gravityY = state.selectedEra === 'postmodern' ? 980 : 1300;
+  let velY = 0;
+  const gravity = state.selectedEra === 'postmodern' ? -0.014 : -0.018;
+  let moveDir = 0;
+  const keys = {};
 
-  const config = {
-    type: Phaser.AUTO,
-    width: 800,
-    height: 450,
-    parent: mountId,
-    backgroundColor: era.bgColor,
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    physics: { default: 'arcade', arcade: { gravity: { y: gravityY }, debug: false } },
-    scene: {
-      create() {
-        const scene = this;
-        const accentColor = Phaser.Display.Color.HexStringToColor(era.accent).color;
-        const secColor = Phaser.Display.Color.HexStringToColor(era.secondary).color;
-
-        const bgStars = [];
-        for (let i = 0; i < 25; i++) {
-          bgStars.push(scene.add.rectangle(Phaser.Math.Between(0, 800), Phaser.Math.Between(20, 360), 4, 4, secColor, 0.4));
-        }
-
-        const ground = scene.add.rectangle(400, 420, 800, 60, 0x0b0d14);
-        ground.setStrokeStyle(3, accentColor);
-        scene.physics.add.existing(ground, true);
-
-        const playerColor = isOverdrive ? 0xffd700 : (state.selectedChar === 'kuro' ? 0x00f3ff : accentColor);
-        const player = scene.add.rectangle(160, 350, 36, 48, playerColor);
-        player.setStrokeStyle(2, 0xffffff);
-        scene.physics.add.existing(player);
-        player.body.setCollideWorldBounds(true);
-
-        const shieldAura = scene.add.circle(160, 350, 35).setStrokeStyle(2, 0x00f3ff).setVisible(hasShield);
-
-        const obstacles = scene.physics.add.group();
-        const monsters = scene.physics.add.group();
-        const coins = scene.physics.add.group();
-        const infoText = scene.add.text(16, 14, '', { fontSize: '14px', fill: '#fff', fontFamily: 'Segoe UI', fontStyle: 'bold' });
-
-        function spawnJumpRing(x, y) {
-          const ring = scene.add.ellipse(x, y + 20, 40, 12, 0xffffff, 0.6);
-          scene.tweens.add({ targets: ring, scaleX: 2, alpha: 0, duration: 250, onComplete: () => ring.destroy() });
-        }
-
-        const triggerJump = () => {
-          if (isGameOver) return;
-          if (player.body.touching.down) jumpCount = 0;
-          if (jumpCount < maxJumps) {
-            player.body.setVelocityY(-575);
-            jumpCount++;
-            sound.playJump();
-            spawnJumpRing(player.x, player.y);
-            scene.tweens.add({ targets: player, angle: player.angle + 180, duration: 260 });
-          }
-        };
-
-        // Klavye Kontrolleri (A/D veya Sol/Sağ Ok + Space/Yukarı Ok)
-        const cursors = scene.input.keyboard.createCursorKeys();
-        const keyA = scene.input.keyboard.addKey('A');
-        const keyD = scene.input.keyboard.addKey('D');
-        const keyW = scene.input.keyboard.addKey('W');
-
-        scene.input.keyboard.on('keydown-SPACE', triggerJump);
-        scene.input.keyboard.on('keydown-UP', triggerJump);
-        scene.input.keyboard.on('keydown-W', triggerJump);
-
-        // Mobil & Fare Dokunmatik Kontrol Butonları (Sol Alt: Geri/İleri, Sağ Alt: Zıpla)
-        const btnLeft = scene.add.rectangle(65, 415, 70, 38, 0xffffff, 0.2).setInteractive().setStrokeStyle(1, 0xffffff);
-        scene.add.text(65, 415, '◀ GERİ', { fontSize: '12px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5);
-        btnLeft.on('pointerdown', () => { moveDir = -1; });
-        btnLeft.on('pointerup', () => { if (moveDir === -1) moveDir = 0; });
-        btnLeft.on('pointerout', () => { if (moveDir === -1) moveDir = 0; });
-
-        const btnRight = scene.add.rectangle(150, 415, 70, 38, 0xffffff, 0.2).setInteractive().setStrokeStyle(1, 0xffffff);
-        scene.add.text(150, 415, 'İLERİ ▶', { fontSize: '12px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5);
-        btnRight.on('pointerdown', () => { moveDir = 1; });
-        btnRight.on('pointerup', () => { if (moveDir === 1) moveDir = 0; });
-        btnRight.on('pointerout', () => { if (moveDir === 1) moveDir = 0; });
-
-        const btnJump = scene.add.rectangle(725, 415, 95, 38, accentColor, 0.5).setInteractive().setStrokeStyle(1, 0xffffff);
-        scene.add.text(725, 415, '▲ ZIPLA', { fontSize: '13px', fill: '#fff', fontStyle: 'bold' }).setOrigin(0.5);
-        btnJump.on('pointerdown', triggerJump);
-
-        if (isOverdrive) {
-          scene.time.delayedCall(10000, () => { isOverdrive = false; player.setFillStyle(playerColor); });
-        }
-
-        // Engel, Yaratık ve Altın Üretici
-        scene.time.addEvent({
-          delay: Math.max(750, 1450 / diff.speedMult),
-          loop: true,
-          callback: () => {
-            if (isGameOver) return;
-            const speedX = -320 * diff.speedMult;
-            const spawnType = Phaser.Math.Between(1, 10);
-
-            if (spawnType <= 5) {
-              // Sabit Tuzak / Engel
-              const obsHeight = Phaser.Math.Between(35, 68);
-              const obs = scene.add.rectangle(830, 390 - obsHeight / 2, 26, obsHeight, secColor);
-              obs.setStrokeStyle(2, 0xffffff, 0.5);
-              scene.physics.add.existing(obs);
-              obs.body.setAllowGravity(false);
-              obs.body.setVelocityX(speedX);
-              obstacles.add(obs);
-            } else {
-              // Hareketli Yaratık (Zıplayan veya Uçan Canavar - Üstüne zıplayınca ezilir!)
-              const isFlying = spawnType >= 8;
-              const startY = isFlying ? 275 : 368;
-              const monster = scene.add.circle(830, startY, 20, 0xff2a55);
-              monster.setStrokeStyle(3, 0xffd700);
-              scene.physics.add.existing(monster);
-              monster.body.setAllowGravity(!isFlying);
-              monster.body.setBounce(1, 1);
-              monster.body.setVelocityX(speedX * 1.15);
-              if (!isFlying) monster.body.setVelocityY(-240);
-              monsters.add(monster);
-            }
-
-            if (Phaser.Math.Between(0, 10) > 4) {
-              const coin = scene.add.circle(860, Phaser.Math.Between(190, 300), 10, 0xffd700);
-              coin.setStrokeStyle(2, 0xffffff);
-              scene.physics.add.existing(coin);
-              coin.body.setAllowGravity(false);
-              coin.body.setVelocityX(speedX);
-              coins.add(coin);
-            }
-          }
-        });
-
-        scene.physics.add.collider(player, ground, () => { jumpCount = 0; player.angle = 0; });
-        scene.physics.add.collider(monsters, ground);
-
-        scene.physics.add.overlap(player, coins, (p, coin) => {
-          coin.destroy();
-          sound.playCoin();
-          score += 25 * diff.rewardMult;
-        });
-
-        // Yaratık Çarpışması: Üstüne zıplarsan yaratığı ezersin!
-        scene.physics.add.overlap(player, monsters, (p, monster) => {
-          const isStomp = player.body.velocity.y > 0 && player.y < monster.y - 10;
-          if (isStomp || isOverdrive) {
-            sound.playHit(4);
-            spawnJumpRing(monster.x, monster.y);
-            monster.destroy();
-            if (!isOverdrive) player.body.setVelocityY(-440);
-            score += 40 * diff.rewardMult;
-            return;
-          }
-          if (hasShield) {
-            hasShield = false;
-            shieldAura.setVisible(false);
-            sound.playExplosion();
-            monster.destroy();
-            return;
-          }
-          finishGame();
-        });
-
-        // Sabit Engel Çarpışması
-        scene.physics.add.overlap(player, obstacles, (p, obs) => {
-          if (isOverdrive || hasShield) {
-            if (!isOverdrive) { hasShield = false; shieldAura.setVisible(false); }
-            sound.playExplosion();
-            scene.cameras.main.shake(140, 0.008);
-            obs.destroy();
-            score += 20;
-            return;
-          }
-          finishGame();
-        });
-
-        this.events.on('update', () => {
-          if (isGameOver) return;
-          score += 0.22 * diff.rewardMult;
-
-          // İleri / Geri Hareket Uygulaması
-          let vx = 0;
-          if (cursors.left.isDown || keyA.isDown || moveDir === -1) vx = -280;
-          else if (cursors.right.isDown || keyD.isDown || moveDir === 1) vx = 280;
-          player.body.setVelocityX(vx);
-
-          shieldAura.setPosition(player.x, player.y);
-
-          const ghost = scene.add.rectangle(player.x, player.y, 30, 42, playerColor, 0.22);
-          scene.tweens.add({ targets: ghost, x: player.x - 25, alpha: 0, duration: 150, onComplete: () => ghost.destroy() });
-
-          bgStars.forEach(s => {
-            s.x -= 2 * diff.speedMult;
-            if (s.x < 0) s.x = 800;
-          });
-
-          const jumpBadge = maxJumps === 2 ? '🥷 Çift Zıplama' : 'A/D: İleri-Geri | Space: Zıpla';
-          infoText.setText(`Skor: ${Math.floor(score)} | ${jumpBadge} (Yaratıkların üstüne zıpla!)`);
-
-          obstacles.getChildren().forEach(o => { if (o.x < -50) o.destroy(); });
-          monsters.getChildren().forEach(m => { if (m.x < -50) m.destroy(); });
-          coins.getChildren().forEach(c => { if (c.x < -50) c.destroy(); });
-        });
-
-        function finishGame() {
-          isGameOver = true;
-          sound.stopMusic();
-          sound.playExplosion();
-          scene.cameras.main.shake(250, 0.015);
-          scene.physics.pause();
-          let earnedGold = Math.floor(score / 4);
-          if (hasDoubleGold) earnedGold *= 2;
-
-          scene.add.rectangle(400, 225, 460, 170, 0x000000, 0.88).setStrokeStyle(2, 0x00f3ff);
-          scene.add.text(400, 225, `🏃‍♂️ KOŞU TAMAMLANDI!\nSkor: ${Math.floor(score)} | Kazanılan: +${earnedGold} 🪙`, {
-            fontSize: '22px', fill: '#ffd700', align: 'center', fontFamily: 'Segoe UI'
-          }).setOrigin(0.5);
-
-          onGameEnd(earnedGold);
-        }
-      }
+  const triggerJump = () => {
+    if (isGameOver) return;
+    if (hero.position.y <= 0.02) jumpCount = 0;
+    if (jumpCount < maxJumps) {
+      velY = 0.34;
+      jumpCount++;
+      sound.playJump();
+      hero.userData.weaponPivot.rotation.x = 1.1;
     }
   };
 
-  gameInstance = new Phaser.Game(config);
-  return () => { sound.stopMusic(); if (gameInstance) gameInstance.destroy(true); };
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') triggerJump();
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  document.getElementById('rj-left').onpointerdown = () => moveDir = -1;
+  document.getElementById('rj-left').onpointerup = () => moveDir = 0;
+  document.getElementById('rj-right').onpointerdown = () => moveDir = 1;
+  document.getElementById('rj-right').onpointerup = () => moveDir = 0;
+  document.getElementById('rj-jump').onpointerdown = triggerJump;
+
+  if (isOverdrive) {
+    setTimeout(() => { isOverdrive = false; }, 10000);
+  }
+
+  // Engeller, Yaratıklar ve Altınlar
+  const entities = [];
+  const spawnTimer = setInterval(() => {
+    if (isGameOver) return;
+    const roll = Math.random();
+
+    if (roll < 0.45) {
+      // 3D Dikenli Tuzak Engeli
+      const obs = new THREE.Mesh(
+        new THREE.ConeGeometry(0.55, 1.35, 6),
+        new THREE.MeshStandardMaterial({ color: era.secondary, emissive: era.secondary, emissiveIntensity: 0.4 })
+      );
+      obs.position.set(11, 0.68, 0);
+      obs.userData = { kind: 'obstacle' };
+      scene.add(obs);
+      entities.push(obs);
+    } else if (roll < 0.85) {
+      // 3D Boynuzlu Yaratık (Üstüne zıplanabilir!)
+      const monster = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 12), new THREE.MeshStandardMaterial({ color: 0xff1e56, emissive: 0x900c3f, emissiveIntensity: 0.4 }));
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 5), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+      horn.position.y = 0.65;
+      monster.add(body, horn);
+      const isFlyer = Math.random() > 0.6;
+      monster.position.set(11, isFlyer ? 2.1 : 0.6, 0);
+      monster.userData = { kind: 'monster', isFlyer, baseY: isFlyer ? 2.1 : 0.6 };
+      scene.add(monster);
+      entities.push(monster);
+    }
+
+    // Altın Küre
+    if (Math.random() > 0.35) {
+      const coin = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.1, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffa500, emissiveIntensity: 0.6 })
+      );
+      coin.position.set(12.2, 1.5 + Math.random() * 1.8, 0);
+      coin.userData = { kind: 'coin' };
+      scene.add(coin);
+      entities.push(coin);
+    }
+  }, Math.max(750, 1450 / diff.speedMult));
+
+  let score = 0;
+  let isGameOver = false;
+  let animId;
+  let runCycle = 0;
+  const worldSpeed = 0.13 * diff.speedMult;
+
+  function animate() {
+    if (isGameOver) return;
+    animId = requestAnimationFrame(animate);
+    runCycle += 0.22;
+    score += 0.25 * diff.rewardMult;
+
+    // İleri / Geri Hareket
+    let vx = 0;
+    if (keys['ArrowLeft'] || keys['KeyA'] || moveDir === -1) vx = -0.11;
+    if (keys['ArrowRight'] || keys['KeyD'] || moveDir === 1) vx = 0.11;
+    hero.position.x = THREE.MathUtils.clamp(hero.position.x + vx, -7.2, 5.5);
+
+    // Dikey Fizik (Zıplama ve Yerçekimi)
+    hero.position.y += velY;
+    if (hero.position.y > 0) {
+      velY += gravity;
+      hero.rotation.z = Math.sin(runCycle) * 0.2;
+    } else {
+      hero.position.y = 0;
+      velY = 0;
+      jumpCount = 0;
+      hero.rotation.z = 0;
+      hero.userData.weaponPivot.rotation.x = 0;
+      // Koşu Bacak Animasyonu
+      hero.userData.leftLeg.rotation.x = Math.sin(runCycle) * 0.7;
+      hero.userData.rightLeg.rotation.x = -Math.sin(runCycle) * 0.7;
+    }
+
+    hero.userData.cape.rotation.x = 0.35 + Math.sin(runCycle) * 0.15;
+    hero.userData.auraRing.rotation.z += 0.05;
+
+    // Arka plan sütunları kaydırma
+    pillars.forEach(p => {
+      p.position.x -= worldSpeed * 0.6;
+      if (p.position.x < -16) p.position.x = 16;
+    });
+
+    // Engel, Yaratık ve Altın Güncelleme
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const ent = entities[i];
+      ent.position.x -= worldSpeed * (ent.userData.kind === 'monster' ? 1.15 : 1.0);
+
+      if (ent.userData.kind === 'coin') ent.rotation.y += 0.08;
+      if (ent.userData.kind === 'monster') {
+        ent.rotation.y += 0.05;
+        if (!ent.userData.isFlyer) ent.position.y = ent.userData.baseY + Math.abs(Math.sin(runCycle * 0.7 + i)) * 0.8;
+      }
+
+      const dx = Math.abs(hero.position.x - ent.position.x);
+      const dy = hero.position.y - ent.position.y;
+
+      if (dx < 0.75 && Math.abs(dy) < 0.95) {
+        if (ent.userData.kind === 'coin') {
+          sound.playCoin();
+          score += 30 * diff.rewardMult;
+          scene.remove(ent);
+          entities.splice(i, 1);
+          continue;
+        }
+
+        // Yaratık kafasına zıplama (Stomp) kontrolü
+        if (ent.userData.kind === 'monster' && velY < 0 && dy > 0.25) {
+          sound.playHit(5);
+          velY = 0.28;
+          score += 50 * diff.rewardMult;
+          scene.remove(ent);
+          entities.splice(i, 1);
+          continue;
+        }
+
+        if (isOverdrive || hasShield) {
+          if (!isOverdrive) { hasShield = false; shieldSphere.visible = false; }
+          sound.playExplosion();
+          scene.remove(ent);
+          entities.splice(i, 1);
+          continue;
+        }
+
+        finish3DRunJump();
+        return;
+      }
+
+      if (ent.position.x < -12) {
+        scene.remove(ent);
+        entities.splice(i, 1);
+      }
+    }
+
+    document.getElementById('rj-score').textContent = `Skor: ${Math.floor(score)} ${isOverdrive ? '⚡ OVERDRIVE' : ''}`;
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  function finish3DRunJump() {
+    isGameOver = true;
+    sound.stopMusic();
+    sound.playExplosion();
+    clearInterval(spawnTimer);
+    let earnedGold = Math.floor(score / 4);
+    if (hasDoubleGold) earnedGold *= 2;
+
+    const endBox = document.createElement('div');
+    endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.9); border:2px solid #00f3ff; padding:25px 40px; border-radius:14px; text-align:center; color:#ffd700; font-size:20px; font-weight:bold; z-index:20;';
+    endBox.innerHTML = `🏃‍♂️ BOYUT KOŞUSU BİTTİ!<br/><br/>Skor: ${Math.floor(score)}<br/>Kazanılan Altın: +${earnedGold} 🪙`;
+    mount.appendChild(endBox);
+
+    onGameEnd(earnedGold);
+  }
+
+  return () => {
+    isGameOver = true;
+    sound.stopMusic();
+    clearInterval(spawnTimer);
+    cancelAnimationFrame(animId);
+    renderer.dispose();
+  };
 }

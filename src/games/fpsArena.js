@@ -52,6 +52,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   const gridHelper = new THREE.GridHelper(60, 30, era.accent, era.secondary);
   scene.add(gridHelper);
+  for (let i = 0; i < 10; i++) { const side = i % 2 === 0 ? -9 : 9; const zPos = -4 - Math.floor(i / 2) * 6; const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 8, 8), new THREE.MeshStandardMaterial({ color: era.secondary, emissive: era.accent, emissiveIntensity: 0.25 })); col.position.set(side, 4, zPos); scene.add(col); }
 
   const starGeo = new THREE.BufferGeometry();
   const starPos = new Float32Array(300);
