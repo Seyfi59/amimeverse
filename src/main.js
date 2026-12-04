@@ -6,6 +6,7 @@ import { startBlockBreaker } from './games/blockBreaker.js';
 import { startRunJump } from './games/runJump.js';
 import { startFpsArena } from './games/fpsArena.js';
 import { startOpenWorldRpg } from './games/openWorldRpg.js';
+import { startRblocksCraft } from './games/rblocksCraft.js';
 import { supabase, submitOnlineScore, fetchTopScores } from './supabaseClient.js';
 import {
   registerUser, loginUser, syncPlayerProgress,
@@ -370,6 +371,7 @@ function showPreGameSetup(gameId) {
     blockBreaker: '🧱 Rün & Blok Kırma Arenası',
     runJump: '🏃‍♂️ Boyut Koşucusu (Run & Jump)',
     openWorldRpg: '🗺️ Boyut Efsaneleri (Açık Dünya RPG)',
+    rblocksCraft: '⛏️ Rblocks Craft (Gece/Gündüz Hayatta Kalma)',
     fpsArena: '🦖 3D Dinozor & T-Rex Arenası'
   };
 
@@ -461,6 +463,7 @@ function startActualGame(gameId) {
   if (gameId === 'blockBreaker') activeGameDestroyer = startBlockBreaker('canvas-mount', state, handleReward);
   else if (gameId === 'runJump') activeGameDestroyer = startRunJump('canvas-mount', state, handleReward);
   else if (gameId === 'openWorldRpg') activeGameDestroyer = startOpenWorldRpg('canvas-mount', state, handleReward);
+  else if (gameId === 'rblocksCraft') activeGameDestroyer = startRblocksCraft('canvas-mount', state, handleReward);
   else if (gameId === 'fpsArena') activeGameDestroyer = startFpsArena('canvas-mount', state, handleReward);
 }
 
