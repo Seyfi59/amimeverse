@@ -1,9 +1,11 @@
 ﻿import Phaser from 'phaser';
 import { ERAS, DIFFICULTIES } from '../themes/eras.js';
+import { sound } from '../audio/soundEngine.js';
 
 export function startBlockBreaker(mountId, state, onGameEnd) {
   const era = ERAS[state.selectedEra];
   const diff = DIFFICULTIES[state.selectedDifficulty];
+  sound.startMusic(state.selectedEra);
 
   const hasDoubleGold = state.activeBoosts.includes('doubleGold');
   let hasShield = state.activeBoosts.includes('shield');
@@ -29,9 +31,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     scene: {
       create() {
         const scene = this;
-
-        // Arka Plan Dekoratif Izgara/Rün Çizgileri
-        const grid = scene.add.grid(400, 260, 800, 520, 40, 40, 0x000000, 0, Phaser.Display.Color.HexStringToColor(era.accent).color, 0.08);
+        scene.add.grid(400, 260, 800, 520, 40, 40, 0x000000, 0, Phaser.Display.Color.HexStringToColor(era.accent).color, 0.08);
 
         const paddleWidth = hasOverdrive ? 210 : 130;
         const paddle = scene.add.rectangle(400, 485, paddleWidth, 16, 0xffffff);
@@ -51,26 +51,18 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
 
         let shieldLine = hasShield ? scene.add.rectangle(400, 515, 800, 6, 0x00f3ff) : null;
 
-        // Partikül Patlama Fonksiyonu
         function spawnExplosion(x, y, color) {
           for (let i = 0; i < 10; i++) {
             const p = scene.add.rectangle(x, y, 6, 6, color);
             scene.tweens.add({
-              targets: p,
-              x: x + Phaser.Math.Between(-55, 55),
-              y: y + Phaser.Math.Between(-55, 55),
-              alpha: 0,
-              scale: 0.2,
-              duration: 380,
-              onComplete: () => p.destroy()
+              targets: p, x: x + Phaser.Math.Between(-55, 55), y: y + Phaser.Math.Between(-55, 55),
+              alpha: 0, scale: 0.2, duration: 380, onComplete: () => p.destroy()
             });
           }
         }
 
-        // Çağ Temalı Bloklar
         const blocks = scene.physics.add.staticGroup();
         const colors = era.particleColors;
-
         for (let row = 0; row < 4; row++) {
           for (let col = 0; col < 9; col++) {
             const bx = 85 + col * 78;
@@ -85,7 +77,6 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
           fontSize: '16px', fill: '#fff', fontFamily: 'Segoe UI', fontStyle: 'bold'
         });
 
-        // Fare ve Mobil Dokunmatik Hareket Kontrolü
         const movePaddle = (pointer) => {
           paddle.x = Phaser.Math.Clamp(pointer.x, paddleWidth / 2, 800 - paddleWidth / 2);
           paddle.body.updateFromGameObject();
@@ -96,6 +87,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
         scene.physics.add.collider(ball, paddle, () => {
           const diffX = ball.x - paddle.x;
           ball.body.setVelocityX(diffX * 4.2);
+          sound.playJump();
           spawnExplosion(ball.x, ball.y, 0xffffff);
         });
 
@@ -103,6 +95,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
           hitCounter++;
           const bx = block.x, by = block.y, bColor = block.fillColor;
           block.destroy();
+          sound.playHit(hitCounter % 8);
           spawnExplosion(bx, by, bColor);
           scene.cameras.main.shake(90, 0.004);
           score += 10 * diff.rewardMult;
@@ -111,6 +104,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
             const remaining = blocks.getChildren();
             if (remaining.length > 0) {
               const target = remaining[0];
+              sound.playExplosion();
               spawnExplosion(target.x, target.y, 0xff4500);
               target.destroy();
               score += 15 * diff.rewardMult;
@@ -123,7 +117,6 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
           if (blocks.countActive() === 0) finishGame(true);
         });
 
-        // Topun Arkasında Hareket İzi (Trail)
         this.events.on('update', () => {
           const trail = scene.add.circle(ball.x, ball.y, 6, ballColor, 0.35);
           scene.tweens.add({ targets: trail, alpha: 0, scale: 0.1, duration: 180, onComplete: () => trail.destroy() });
@@ -135,6 +128,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
               hasShield = false;
               if (shieldLine) shieldLine.destroy();
               ball.body.setVelocityY(-baseSpeed);
+              sound.playCoin();
               scene.cameras.main.shake(150, 0.008);
               infoText.setText('🛡️ ENERJİ KALKANI DEVREYE GİRDİ!');
             } else {
@@ -144,6 +138,8 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
         });
 
         function finishGame(isWin) {
+          sound.stopMusic();
+          isWin ? sound.playWin() : sound.playExplosion();
           scene.physics.pause();
           let earnedGold = Math.floor(score / 2) + (isWin ? 50 * diff.rewardMult : 0);
           if (hasDoubleGold) earnedGold *= 2;
@@ -160,5 +156,5 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   };
 
   gameInstance = new Phaser.Game(config);
-  return () => { if (gameInstance) gameInstance.destroy(true); };
+  return () => { sound.stopMusic(); if (gameInstance) gameInstance.destroy(true); };
 }

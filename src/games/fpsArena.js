@@ -1,9 +1,11 @@
 ﻿import * as THREE from 'three';
 import { ERAS, DIFFICULTIES } from '../themes/eras.js';
+import { sound } from '../audio/soundEngine.js';
 
 export function startFpsArena(mountId, state, onGameEnd) {
   const era = ERAS[state.selectedEra];
   const diff = DIFFICULTIES[state.selectedDifficulty];
+  sound.startMusic(state.selectedEra);
 
   const hasDoubleGold = state.activeBoosts.includes('doubleGold');
   let hasShield = state.activeBoosts.includes('shield');
@@ -22,10 +24,10 @@ export function startFpsArena(mountId, state, onGameEnd) {
   overlay.innerHTML = `
     <div style="display:flex; justify-content:space-between; font-weight:bold; text-shadow:1px 1px 4px #000; font-size:0.95rem;">
       <span id="fps-score">Skor: 0 | Can: ❤️❤️❤️</span>
-      <span id="fps-status">${state.selectedChar === 'nova' ? '🚀 Nova Seri Atış' : 'Dokun / Tıkla: Nişan Al & Ateş Et'}</span>
+      <span id="fps-status">${state.selectedChar === 'nova' ? '🚀 Nova Seri Atış' : 'Merkez Nişangahı (⊕) Yaratığa Getir & Ateş Et'}</span>
     </div>
-    <div id="crosshair" style="align-self:center; font-size:30px; color:#00f3ff; text-shadow:0 0 10px #00f3ff; transition:transform 0.1s;">⊕</div>
-    <div style="text-align:center; font-size:12px; color:#cbd5e1;">Mobil & PC: Hedefin üzerine dokun veya nişan alıp ateş et!</div>
+    <div id="crosshair" style="align-self:center; font-size:34px; color:#00f3ff; text-shadow:0 0 12px #00f3ff; transition:transform 0.08s;">⊕</div>
+    <div style="text-align:center; font-size:12px; color:#cbd5e1;">PC: Fareyi oynatıp nişangahı (⊕) hedefe getir ve tıkla • Mobil: Parmağını sürükle & dokun</div>
   `;
   mount.appendChild(overlay);
 
@@ -37,17 +39,17 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   const camera = new THREE.PerspectiveCamera(70, width / height, 0.1, 100);
   camera.position.set(0, 1.6, 5);
+  camera.rotation.order = 'YXZ';
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(width, height);
   mount.appendChild(renderer.domElement);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.8));
   const dirLight = new THREE.DirectionalLight(era.accent, 1.8);
   dirLight.position.set(5, 12, 7);
   scene.add(dirLight);
 
-  // Çağ Temalı Zemin Izgarası ve Uçuşan Enerji Parçacıkları
   const gridHelper = new THREE.GridHelper(60, 30, era.accent, era.secondary);
   scene.add(gridHelper);
 
@@ -68,7 +70,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
   const gunCore = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.55), new THREE.MeshBasicMaterial({ color: isOverdrive ? 0xffd700 : era.accent }));
   gunCore.position.y = 0.08;
   gunGroup.add(gunBody, gunCore);
-  gunGroup.position.set(0.45, -0.35, -0.8);
+  gunGroup.position.set(0.42, -0.35, -0.8);
   camera.add(gunGroup);
   scene.add(camera);
 
@@ -80,91 +82,137 @@ export function startFpsArena(mountId, state, onGameEnd) {
   let isGameOver = false;
   let lastShotTime = 0;
   let shakeTime = 0;
-  const fireCooldown = isOverdrive ? 90 : (state.selectedChar === 'nova' ? 170 : 260);
+  const fireCooldown = isOverdrive ? 90 : (state.selectedChar === 'nova' ? 160 : 250);
 
   if (isOverdrive) {
     setTimeout(() => { isOverdrive = false; gunCore.material.color.set(era.accent); }, 10000);
   }
 
-  // 3D Patlama Parçacıkları Üretici
   function create3DExplosion(pos, color) {
-    for (let i = 0; i < 12; i++) {
-      const shard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), new THREE.MeshBasicMaterial({ color }));
+    for (let i = 0; i < 14; i++) {
+      const shard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial({ color }));
       shard.position.copy(pos);
-      shard.userData.vel = new THREE.Vector3((Math.random() - 0.5) * 0.25, Math.random() * 0.2, (Math.random() - 0.5) * 0.25);
-      shard.userData.life = 25;
+      shard.userData.vel = new THREE.Vector3((Math.random() - 0.5) * 0.28, Math.random() * 0.22, (Math.random() - 0.5) * 0.28);
+      shard.userData.life = 26;
       scene.add(shard);
       shards.push(shard);
     }
   }
 
-  const raycaster = new THREE.Raycaster();
+  // Farklı Yaratık Modelleri Oluşturucu (Golem, Uçan Drone, Çok Gözlü Kuantum Canavarı)
+  function spawnMonsterMesh() {
+    const monsterGroup = new THREE.Group();
+    const type = Math.floor(Math.random() * 3);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: era.accent, emissive: era.secondary, emissiveIntensity: 0.35 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0033 });
 
-  function updateAimFromClientCoords(clientX, clientY) {
+    if (type === 0) {
+      // 1. Boynuzlu Taş / Zırhlı Golem
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.3, 0.9), bodyMat);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.7), bodyMat);
+      head.position.y = 0.95;
+      const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+      hornL.position.set(-0.35, 1.35, 0);
+      const hornR = hornL.clone();
+      hornR.position.set(0.35, 1.35, 0);
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.1), eyeMat);
+      eye.position.set(0, 0.95, 0.36);
+      monsterGroup.add(torso, head, hornL, hornR, eye);
+      monsterGroup.userData = { moveStyle: 'walk', baseY: 1.1, speedMult: 0.9 };
+    } else if (type === 1) {
+      // 2. Kanatlı Uçan Siber Drone
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 12), bodyMat);
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.4), new THREE.MeshStandardMaterial({ color: 0x00f3ff }));
+      wingL.position.set(-0.85, 0.1, 0);
+      const wingR = wingL.clone();
+      wingR.position.set(0.85, 0.1, 0);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), eyeMat);
+      eye.position.set(0, 0, 0.48);
+      monsterGroup.add(core, wingL, wingR, eye);
+      monsterGroup.userData = { moveStyle: 'fly', baseY: 2.1, speedMult: 1.15 };
+    } else {
+      // 3. Zikzak Çizen Çok Gözlü Kuantum Yaratığı
+      const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.75), bodyMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 8, 20), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), eyeMat);
+      eye.position.set(0, 0, 0.65);
+      monsterGroup.add(body, ring, eye);
+      monsterGroup.userData = { moveStyle: 'zigzag', baseY: 1.5, speedMult: 1.05, phase: Math.random() * 6 };
+    }
+
+    monsterGroup.position.set((Math.random() - 0.5) * 13, monsterGroup.userData.baseY, -25);
+    scene.add(monsterGroup);
+    enemies.push(monsterGroup);
+  }
+
+  // Kamera Bakış Açısı Kontrolü (Fare / Parmak Sürükleme ile Kamerayı Çevirir)
+  function aimCamera(clientX, clientY) {
     const rect = renderer.domElement.getBoundingClientRect();
     const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
-    camera.rotation.y = -nx * 0.65;
-    camera.rotation.x = THREE.MathUtils.clamp(ny * 0.4, -0.35, 0.45);
-    return new THREE.Vector2(nx, ny);
+    camera.rotation.y = -nx * 0.75;
+    camera.rotation.x = THREE.MathUtils.clamp(ny * 0.45, -0.4, 0.45);
   }
 
-  const fireAtPoint = (ndcVector) => {
+  // Ateş Etme: HER ZAMAN EKRAN ORTASINDAKİ NİŞANGAH (0, 0) DOĞRULTUSUNA ATEŞ EDER!
+  const raycaster = new THREE.Raycaster();
+  const fireCenterCrosshair = () => {
     if (isGameOver) return;
     const now = performance.now();
     if (now - lastShotTime < fireCooldown) return;
     lastShotTime = now;
 
-    gunGroup.position.z = -0.62;
+    sound.playLaser();
+    gunGroup.position.z = -0.6;
     const ch = document.getElementById('crosshair');
-    if (ch) { ch.style.transform = 'scale(1.35)'; setTimeout(() => { if (ch) ch.style.transform = 'scale(1)'; }, 90); }
+    if (ch) {
+      ch.style.transform = 'scale(1.4)';
+      ch.style.color = '#ff007f';
+      setTimeout(() => { if (ch) { ch.style.transform = 'scale(1)'; ch.style.color = '#00f3ff'; } }, 90);
+    }
     setTimeout(() => { gunGroup.position.z = -0.8; }, 75);
 
-    const laserGeo = new THREE.CylinderGeometry(0.035, 0.035, 18, 8);
+    // Lazer Işını Görseli (Tam Nişangah Merkezine Doğru)
+    const laserGeo = new THREE.CylinderGeometry(0.03, 0.03, 22, 8);
     laserGeo.rotateX(Math.PI / 2);
     const laserMesh = new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({ color: isOverdrive ? 0xffd700 : 0x00f3ff }));
     laserMesh.position.copy(camera.position);
     laserMesh.rotation.copy(camera.rotation);
-    laserMesh.translateZ(-9);
-    laserMesh.translateX(0.28);
-    laserMesh.translateY(-0.2);
+    laserMesh.translateZ(-11);
+    laserMesh.translateY(-0.12);
     scene.add(laserMesh);
     lasers.push({ mesh: laserMesh, life: 6 });
 
-    // Hem ekran merkezinden hem de dokunulan noktadan isabet kontrolü
-    raycaster.setFromCamera(ndcVector || new THREE.Vector2(0, 0), camera);
-    const hits = raycaster.intersectObjects(enemies);
+    // Tam Merkez (0, 0) Raycasting Kontrolü (recursive = true ile çok parçalı yaratıkları vurur)
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const hits = raycaster.intersectObjects(enemies, true);
     if (hits.length > 0) {
-      const hitEnemy = hits[0].object;
-      create3DExplosion(hitEnemy.position, era.accent);
-      scene.remove(hitEnemy);
-      const idx = enemies.indexOf(hitEnemy);
-      if (idx !== -1) enemies.splice(idx, 1);
-      score += 20 * diff.rewardMult;
-      updateHud();
+      // Vurulan parçanın bağlı olduğu ana yaratık grubunu bul
+      let hitObj = hits[0].object;
+      while (hitObj.parent && !enemies.includes(hitObj)) {
+        hitObj = hitObj.parent;
+      }
+      if (enemies.includes(hitObj)) {
+        sound.playExplosion();
+        create3DExplosion(hitObj.position, era.accent);
+        scene.remove(hitObj);
+        const idx = enemies.indexOf(hitObj);
+        if (idx !== -1) enemies.splice(idx, 1);
+        score += 25 * diff.rewardMult;
+        updateHud();
+      }
     }
   };
 
-  renderer.domElement.addEventListener('mousemove', (e) => updateAimFromClientCoords(e.clientX, e.clientY));
+  renderer.domElement.addEventListener('pointermove', (e) => aimCamera(e.clientX, e.clientY));
   renderer.domElement.addEventListener('pointerdown', (e) => {
-    const vec = updateAimFromClientCoords(e.clientX, e.clientY);
-    fireAtPoint(vec);
+    aimCamera(e.clientX, e.clientY);
+    fireCenterCrosshair();
   });
 
   const spawnInterval = setInterval(() => {
-    if (isGameOver) return;
-    const geo = state.selectedEra === 'postmodern'
-      ? new THREE.TorusKnotGeometry(0.45, 0.16, 48, 8)
-      : state.selectedEra === 'modern'
-      ? new THREE.OctahedronGeometry(0.7)
-      : new THREE.BoxGeometry(1.1, 1.4, 1.1);
-
-    const mat = new THREE.MeshStandardMaterial({ color: era.accent, emissive: era.secondary, emissiveIntensity: 0.4 });
-    const enemy = new THREE.Mesh(geo, mat);
-    enemy.position.set((Math.random() - 0.5) * 14, 1.35, -24);
-    scene.add(enemy);
-    enemies.push(enemy);
-  }, Math.max(650, 1380 / diff.speedMult));
+    if (!isGameOver) spawnMonsterMesh();
+  }, Math.max(700, 1450 / diff.speedMult));
 
   function updateHud() {
     const hearts = '❤️'.repeat(Math.max(0, hp));
@@ -174,15 +222,14 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   let animId;
   let clockTick = 0;
-  const enemySpeed = 0.068 * diff.speedMult;
+  const baseEnemySpeed = 0.065 * diff.speedMult;
 
   function animate() {
     if (isGameOver) return;
     animId = requestAnimationFrame(animate);
     clockTick += 0.05;
 
-    // Hafif nefes alma / kamera hareketi ve darbe sarsıntısı
-    camera.position.y = 1.6 + Math.sin(clockTick) * 0.04 + (shakeTime > 0 ? (Math.random() - 0.5) * 0.2 : 0);
+    camera.position.y = 1.6 + Math.sin(clockTick) * 0.035 + (shakeTime > 0 ? (Math.random() - 0.5) * 0.2 : 0);
     if (shakeTime > 0) shakeTime--;
 
     starField.rotation.z += 0.002;
@@ -201,15 +248,24 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
     for (let i = enemies.length - 1; i >= 0; i--) {
       const en = enemies[i];
-      en.position.z += enemySpeed;
-      en.rotation.y += 0.035;
-      en.position.y = 1.35 + Math.sin(clockTick + i) * 0.2;
+      const data = en.userData;
+      en.position.z += baseEnemySpeed * data.speedMult;
+
+      if (data.moveStyle === 'fly') {
+        en.position.y = data.baseY + Math.sin(clockTick * 1.5 + i) * 0.35;
+      } else if (data.moveStyle === 'zigzag') {
+        en.position.x += Math.sin(clockTick + data.phase) * 0.06;
+        en.rotation.z += 0.04;
+      } else {
+        en.position.y = data.baseY + Math.abs(Math.sin(clockTick * 1.2 + i)) * 0.25;
+      }
 
       if (en.position.z >= 4.2) {
+        sound.playExplosion();
         create3DExplosion(en.position, 0xff0000);
         scene.remove(en);
         enemies.splice(i, 1);
-        shakeTime = 12;
+        shakeTime = 14;
 
         if (hasShield) {
           hasShield = false;
@@ -228,6 +284,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   function endFpsGame() {
     isGameOver = true;
+    sound.stopMusic();
     clearInterval(spawnInterval);
     let earnedGold = Math.floor(score / 3);
     if (hasDoubleGold) earnedGold *= 2;
@@ -242,6 +299,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   return () => {
     isGameOver = true;
+    sound.stopMusic();
     clearInterval(spawnInterval);
     cancelAnimationFrame(animId);
     renderer.dispose();

@@ -1,4 +1,5 @@
 ﻿import { ERAS, DIFFICULTIES } from './themes/eras.js';
+import { sound } from './audio/soundEngine.js';
 import { CHARACTERS, BOOSTS } from './characters/animeRoster.js';
 import { startBlockBreaker } from './games/blockBreaker.js';
 import { startRunJump } from './games/runJump.js';
@@ -21,7 +22,8 @@ let activeGameDestroyer = null;
 
 function saveState() {
   localStorage.setItem('animeverse_save', JSON.stringify(state));
-  renderUI();
+  document.getElementById('btn-sound-toggle').onclick = (e) => { const isMuted = sound.toggleMute(); e.target.textContent = isMuted ? '🔇 Ses Kapalı' : '🔊 Ses Açık'; };
+renderUI();
 }
 
 const nameInput = document.getElementById('player-name-input');
@@ -201,9 +203,11 @@ document.getElementById('btn-back-lobby').onclick = () => {
   if (activeGameDestroyer) { activeGameDestroyer(); activeGameDestroyer = null; }
   document.getElementById('game-container').classList.add('hidden');
   document.getElementById('lobby-screen').classList.remove('hidden');
-  renderUI();
+  document.getElementById('btn-sound-toggle').onclick = (e) => { const isMuted = sound.toggleMute(); e.target.textContent = isMuted ? '🔇 Ses Kapalı' : '🔊 Ses Açık'; };
+renderUI();
   renderLeaderboard();
 };
 
+document.getElementById('btn-sound-toggle').onclick = (e) => { const isMuted = sound.toggleMute(); e.target.textContent = isMuted ? '🔇 Ses Kapalı' : '🔊 Ses Açık'; };
 renderUI();
 renderLeaderboard();
