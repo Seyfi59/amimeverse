@@ -33,15 +33,15 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   overlay.style.cssText = 'position:absolute; inset:0; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:14px 18px; z-index:10; touch-action:none;';
   overlay.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; font-weight:bold; text-shadow:1px 1px 4px #000; font-size:0.95rem; flex-wrap:wrap; gap:8px;">
-      <span id="bb-level-badge" style="background:rgba(0,0,0,0.65); border:1px solid #ffd700; padding:4px 12px; border-radius:20px; color:#ffd700;">SEVİYE 1 / 250</span>
+      <span id="bb-level-badge" style="background:rgba(0,0,0,0.65); border:1px solid #ffd700; padding:4px 12px; border-radius:20px; color:#ffd700;">SEVİYE 1 / 250 | ❤️❤️❤️</span>
       <span id="bb-score">Skor: 0 | Blok: 0 | Top: 1</span>
       <span id="bb-boost-toast" style="color:#00f3ff; font-size:0.9rem;">🕹️ Joystick: Hareket • ⚔️ Sağ El: Savur</span>
     </div>
     <div style="display:flex; justify-content:space-between; align-items:flex-end; pointer-events:auto; padding-bottom:6px;">
-      <div id="bb-joy-zone" style="width:124px; height:124px; border-radius:50%; background:rgba(255,255,255,0.14); border:2px solid #00f3ff; backdrop-filter:blur(4px); position:relative; display:flex; justify-content:center; align-items:center; touch-action:none;">
-        <div id="bb-joy-knob" style="width:48px; height:48px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #ffffff, #94a3b8); box-shadow:0 4px 12px rgba(0,0,0,0.6); pointer-events:none; will-change:transform;"></div>
+      <div id="bb-joy-zone" style="width:132px; height:132px; border-radius:50%; background:rgba(255,255,255,0.14); border:2px solid #00f3ff; backdrop-filter:blur(4px); position:relative; display:flex; justify-content:center; align-items:center; touch-action:none;">
+        <div id="bb-joy-knob" style="width:50px; height:50px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #ffffff, #94a3b8); box-shadow:0 4px 12px rgba(0,0,0,0.6); pointer-events:none; will-change:transform;"></div>
       </div>
-      <button id="bb-swing" style="width:122px; height:84px; border-radius:22px; background:radial-gradient(circle, #ef4444, #991b1b); border:3px solid #ffd700; color:#fff; font-weight:bold; font-size:1.05rem; box-shadow:0 0 18px rgba(239,68,68,0.65); touch-action:none;">⚔️ SAVUR</button>
+      <button id="bb-swing" style="width:124px; height:86px; border-radius:22px; background:radial-gradient(circle, #ef4444, #991b1b); border:3px solid #ffd700; color:#fff; font-weight:bold; font-size:1.05rem; box-shadow:0 0 18px rgba(239,68,68,0.65); touch-action:none;">⚔️ SAVUR</button>
     </div>
   `;
   mount.appendChild(overlay);
@@ -90,7 +90,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   scene.add(hero);
 
   const slashArc = new THREE.Mesh(
-    new THREE.TorusGeometry(1.5, 0.12, 8, 20, Math.PI),
+    new THREE.TorusGeometry(1.55, 0.12, 8, 20, Math.PI),
     new THREE.MeshBasicMaterial({ color: hero.userData.weaponColor, transparent: true, opacity: 0 })
   );
   slashArc.rotation.x = -Math.PI / 2;
@@ -104,6 +104,8 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   }
 
   let currentLevel = Math.min(250, Math.max(1, parseInt(localStorage.getItem('animeverse_bb_level') || '1', 10)));
+  let lives = 3;
+  let invulnTimer = 0;
   let score = 0;
   let hitCounter = 0;
   let isGameOver = false;
@@ -114,7 +116,6 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   const powerupDrops = [];
   const shards = [];
 
-  // Seviyeye göre sabit hedef top hızı (Vuruşlarda asla ani hızlanma yapmaz!)
   function getTargetSpeed(lvl) {
     return Math.min(0.22, (0.105 + (lvl - 1) * 0.0005) * diff.speedMult);
   }
@@ -165,7 +166,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     clearArray(powerupDrops);
 
     const spd = getTargetSpeed(lvl);
-    spawnBall(0, 5.5, spd * 0.5, -spd * 0.866, hasOverdrive ? 'fire' : 'normal');
+    spawnBall(hero.position.x, 5.5, spd * 0.5, -spd * 0.866, hasOverdrive ? 'fire' : 'normal');
 
     const pattern = (lvl - 1) % 10;
     const maxRows = Math.min(7, 3 + Math.floor((lvl + 1) / 3));
@@ -252,7 +253,8 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   }
 
   function updateTopHud() {
-    document.getElementById('bb-level-badge').textContent = `SEVİYE ${currentLevel} / 250`;
+    const hearts = '❤️'.repeat(Math.max(0, lives)) + (hasShield ? '🛡️' : '');
+    document.getElementById('bb-level-badge').textContent = `SEVİYE ${currentLevel}/250 | ${hearts}`;
     document.getElementById('bb-score').textContent = `Skor: ${score} | Blok: ${blocks.length} | Top: ${balls.length}`;
   }
 
@@ -283,7 +285,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   function applyPowerup(pType) {
     sound.playCoin();
     score += 40 * diff.rewardMult;
-    showToast(`✨ BOOST ALINDI: ${pType.label}`);
+    showToast(`✨ BOOST: ${pType.label}`);
 
     const refBall = balls[0] || { mesh: { position: new THREE.Vector3(hero.position.x, 0.5, 6.0) }, vel: new THREE.Vector3(0.06, 0, -0.1) };
     const spd = getTargetSpeed(currentLevel);
@@ -357,116 +359,109 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
   }
 
   // =========================================================================
-  // KESİNTİSİZ JOYSTICK (PARMAK DIŞARI TAŞSA BİLE HAREKETİ KESMEZ)
+  // YÜKSEK HASSASİYETLİ, SIFIR GECİKMELİ DİNAMİK JOYSTICK KONTROLÜ
   // =========================================================================
-  const hitRange = hasOverdrive ? 2.6 : 1.9;
+  const hitRange = hasOverdrive ? 2.6 : 1.95;
   const joyZone = document.getElementById('bb-joy-zone');
   const joyKnob = document.getElementById('bb-joy-knob');
   const btnSwing = document.getElementById('bb-swing');
   let joyTouchId = null;
   let joyX = 0;
-  let joyCenterX = 0;
-  let joyCenterY = 0;
-  let joyRadius = 62;
+  let originX = 0;
+  let originY = 0;
+  const maxDeflect = 44;
   const keys = {};
 
   function updateJoy(cx, cy) {
-    let dx = (cx - joyCenterX) / joyRadius;
-    let dy = (cy - joyCenterY) / joyRadius;
-    const mag = Math.hypot(dx, dy);
-    // Parmak joystick çemberinin çok dışına taşsa bile tam güç (-1 veya +1) yönde tut!
-    if (mag > 1) {
-      dx /= mag;
-      dy /= mag;
+    const rawDx = cx - originX;
+    const rawDy = cy - originY;
+    const dist = Math.hypot(rawDx, rawDy);
+    const clampedDist = Math.min(dist, maxDeflect);
+    const angle = Math.atan2(rawDy, rawDx);
+
+    const knobX = Math.cos(angle) * clampedDist;
+    const knobY = Math.sin(angle) * clampedDist;
+    joyKnob.style.transform = `translate3d(${knobX}px, ${knobY}px, 0)`;
+
+    // Küçük ölü bölge (4px) sonrası doğrusal ve yüksek hassasiyetli hız (-1 ile +1 arası)
+    if (dist < 4) {
+      joyX = 0;
+    } else {
+      joyX = THREE.MathUtils.clamp(rawDx / maxDeflect, -1, 1);
     }
-    joyX = Math.abs(dx) < 0.06 ? 0 : dx;
-    joyKnob.style.transform = `translate3d(${dx * 38}px, ${dy * 38}px, 0)`;
   }
 
   joyZone.addEventListener('touchstart', (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (joyTouchId === null && e.changedTouches.length > 0) {
-      const rect = joyZone.getBoundingClientRect();
-      joyCenterX = rect.left + rect.width / 2;
-      joyCenterY = rect.top + rect.height / 2;
-      joyRadius = rect.width / 2;
-
       const t = e.changedTouches[0];
       joyTouchId = t.identifier;
-      updateJoy(t.clientX, t.clientY);
+      // Parmağın dokunduğu ilk noktayı merkez al -> 0 gecikme ile anında sağa/sola tepki verir
+      originX = t.clientX;
+      originY = t.clientY;
+      joyX = 0;
     }
   }, { passive: false });
 
-  // Parmağın ekranın neresine giderse gitsin (joystick dışına taşsa bile) izlenmesi
-  document.addEventListener('touchmove', (e) => {
+  const onDocTouchMove = (e) => {
     if (joyTouchId === null) return;
-    for (let i = 0; i < e.touches.length; i++) {
-      const t = e.touches[i];
-      if (t.identifier === joyTouchId) {
-        updateJoy(t.clientX, t.clientY);
-        break;
-      }
-    }
-  }, { passive: false });
-
-  // Sadece o parmak ekrandan gerçekten kaldırıldığında (e.touches içinde kalmadığında) durdur
-  const checkJoyRelease = (e) => {
-    if (joyTouchId === null) return;
-    let stillTouching = false;
     for (let i = 0; i < e.touches.length; i++) {
       if (e.touches[i].identifier === joyTouchId) {
-        stillTouching = true;
+        updateJoy(e.touches[i].clientX, e.touches[i].clientY);
         break;
       }
     }
-    if (!stillTouching) {
+  };
+
+  const onDocTouchEnd = (e) => {
+    if (joyTouchId === null) return;
+    let found = false;
+    for (let i = 0; i < e.touches.length; i++) {
+      if (e.touches[i].identifier === joyTouchId) found = true;
+    }
+    if (!found) {
       joyTouchId = null;
       joyX = 0;
       joyKnob.style.transform = 'translate3d(0px, 0px, 0)';
     }
   };
-  document.addEventListener('touchend', checkJoyRelease);
-  document.addEventListener('touchcancel', checkJoyRelease);
+
+  document.addEventListener('touchmove', onDocTouchMove, { passive: false });
+  document.addEventListener('touchend', onDocTouchEnd);
+  document.addEventListener('touchcancel', onDocTouchEnd);
 
   let mouseJoy = false;
   joyZone.addEventListener('mousedown', (e) => {
     e.stopPropagation();
-    const rect = joyZone.getBoundingClientRect();
-    joyCenterX = rect.left + rect.width / 2;
-    joyCenterY = rect.top + rect.height / 2;
-    joyRadius = rect.width / 2;
     mouseJoy = true;
-    updateJoy(e.clientX, e.clientY);
+    originX = e.clientX;
+    originY = e.clientY;
   });
-  window.addEventListener('mousemove', (e) => { if (mouseJoy) updateJoy(e.clientX, e.clientY); });
-  window.addEventListener('mouseup', () => {
+  const onWinMouseMove = (e) => {
+    if (mouseJoy) updateJoy(e.clientX, e.clientY);
+  };
+  const onWinMouseUp = () => {
     if (mouseJoy) {
       mouseJoy = false;
       joyX = 0;
       joyKnob.style.transform = 'translate3d(0px, 0px, 0)';
     }
-  });
+  };
+  window.addEventListener('mousemove', onWinMouseMove);
+  window.addEventListener('mouseup', onWinMouseUp);
 
   btnSwing.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); sound.playLaser(); triggerSwordSwing(); }, { passive: false });
   btnSwing.addEventListener('mousedown', (e) => { e.stopPropagation(); sound.playLaser(); triggerSwordSwing(); });
   renderer.domElement.addEventListener('touchstart', (e) => { e.preventDefault(); sound.playLaser(); triggerSwordSwing(); }, { passive: false });
 
-  window.addEventListener('keydown', (e) => {
+  const onKeyDown = (e) => {
     keys[e.code] = true;
     if (e.code === 'Space') { sound.playLaser(); triggerSwordSwing(); }
-  });
-  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-
-  renderer.domElement.addEventListener('mousemove', (e) => {
-    if (mouseJoy || joyTouchId !== null) return;
-    const rect = renderer.domElement.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    hero.position.x = THREE.MathUtils.clamp(nx * 7.2, -6.8, 6.8);
-  });
-  renderer.domElement.addEventListener('mousedown', () => {
-    if (!mouseJoy) { sound.playLaser(); triggerSwordSwing(); }
-  });
+  };
+  const onKeyUp = (e) => { keys[e.code] = false; };
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
 
   buildLevel(currentLevel);
 
@@ -477,11 +472,18 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     animId = requestAnimationFrame(animate);
     tick += 0.08;
 
-    // Tepkisel, sıfır gecikmeli yüksek hareket hızı (0.38)
-    let vx = joyX * 0.38;
-    if (keys['ArrowLeft'] || keys['KeyA']) vx -= 0.34;
-    if (keys['ArrowRight'] || keys['KeyD']) vx += 0.34;
-    hero.position.x = THREE.MathUtils.clamp(hero.position.x + vx, -6.8, 6.8);
+    if (invulnTimer > 0) {
+      invulnTimer--;
+      hero.visible = Math.floor(invulnTimer / 4) % 2 === 0;
+    } else {
+      hero.visible = true;
+    }
+
+    // Optimize edilmiş yüksek hassasiyetli hareket (0.42 max hız)
+    let vx = joyX * 0.42;
+    if (keys['ArrowLeft'] || keys['KeyA']) vx -= 0.36;
+    if (keys['ArrowRight'] || keys['KeyD']) vx += 0.36;
+    hero.position.x = THREE.MathUtils.clamp(hero.position.x + vx, -6.9, 6.9);
 
     hero.userData.auraRing.rotation.z += 0.04;
     hero.userData.cape.rotation.x = 0.25 + Math.sin(tick) * 0.12;
@@ -537,13 +539,11 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
       if (bMesh.position.x >= 7.6)  { bMesh.position.x = 7.58;  bObj.vel.x = -Math.abs(bObj.vel.x); sound.playHit(1); }
       if (bMesh.position.z <= -10.8) { bMesh.position.z = -10.78; bObj.vel.z = Math.abs(bObj.vel.z); sound.playHit(2); }
 
-      // Kılıç Savurma Karşılama (Hız sabit kalır, sadece açısı ayarlanır!)
       if (bObj.vel.z > 0 && Math.abs(bMesh.position.z - (hero.position.z - 0.7)) < 0.78) {
         const distX = bMesh.position.x - hero.position.x;
         if (Math.abs(distX) <= hitRange) {
           triggerSwordSwing();
           sound.playLaser();
-          // Vuruş noktasına göre dengeli sekme açısı (-60° ile +60° arası) + sabit hız
           const bounceAngle = THREE.MathUtils.clamp((distX / hitRange) * 0.95, -1.05, 1.05);
           bObj.vel.x = Math.sin(bounceAngle) * targetSpd;
           bObj.vel.z = -Math.cos(bounceAngle) * targetSpd;
@@ -568,6 +568,7 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
         }
       }
 
+      // Son top kaçtığında: Kalkan varsa kurtar, yoksa 3 candan 1 eksilt ve kaldığı yerden dirilt!
       if (bMesh.position.z > 9.2) {
         scene.remove(bMesh);
         balls.splice(bIdx, 1);
@@ -582,8 +583,18 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
             showToast('🛡️ ENERJİ KALKANI SON TOPU KURTARDI!');
             updateTopHud();
           } else {
-            finish3DBlockBreaker(false);
-            return;
+            lives--;
+            sound.playExplosion();
+            if (lives > 0) {
+              invulnTimer = 60;
+              spawnBall(hero.position.x, 5.5, targetSpd * 0.5, -targetSpd * 0.866, 'normal');
+              showToast(`💔 1 CAN GİTTİ! KALAN CAN: ${lives} — DEVAM ET!`);
+              updateTopHud();
+            } else {
+              updateTopHud();
+              finish3DBlockBreaker(false);
+              return;
+            }
           }
         }
       }
@@ -622,10 +633,10 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     const endBox = document.createElement('div');
     endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.92); border:2px solid #00f3ff; padding:24px 36px; border-radius:16px; text-align:center; color:#ffd700; font-size:19px; font-weight:bold; z-index:30; pointer-events:auto;';
     endBox.innerHTML = `
-      ${isAllCompleted ? '👑 250 SEVİYENİN TAMAMI TAMAMLANDI!' : `💀 SON TOP KAÇTI! (Seviye ${currentLevel})`}<br/><br/>
+      ${isAllCompleted ? '👑 250 SEVİYENİN TAMAMI TAMAMLANDI!' : `💀 OYUN BİTTİ! (Seviye ${currentLevel})`}<br/><br/>
       Skor: ${score} | Altın: +${earnedGold} 🪙
       <div style="display:flex; gap:10px; justify-content:center; margin-top:16px;">
-        <button onclick="document.getElementById('btn-restart-game').click()" style="padding:10px 18px; border-radius:8px; background:#f59e0b; color:#000; border:none; font-weight:bold; cursor:pointer;">🔄 Tekrar Oyna</button>
+        <button onclick="document.getElementById('btn-restart-game').click()" style="padding:10px 18px; border-radius:8px; background:#f59e0b; color:#000; border:none; font-weight:bold; cursor:pointer;">🔄 Yeniden Başla</button>
         <button onclick="document.getElementById('btn-back-lobby').click()" style="padding:10px 18px; border-radius:8px; background:#ef4444; color:#fff; border:none; font-weight:bold; cursor:pointer;">🚪 Çıkış</button>
       </div>
     `;
@@ -633,5 +644,17 @@ export function startBlockBreaker(mountId, state, onGameEnd) {
     onGameEnd(earnedGold);
   }
 
-  return () => { isGameOver = true; sound.stopMusic(); cancelAnimationFrame(animId); renderer.dispose(); };
+  return () => {
+    isGameOver = true;
+    sound.stopMusic();
+    cancelAnimationFrame(animId);
+    document.removeEventListener('touchmove', onDocTouchMove);
+    document.removeEventListener('touchend', onDocTouchEnd);
+    document.removeEventListener('touchcancel', onDocTouchEnd);
+    window.removeEventListener('mousemove', onWinMouseMove);
+    window.removeEventListener('mouseup', onWinMouseUp);
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    renderer.dispose();
+  };
 }

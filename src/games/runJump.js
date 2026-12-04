@@ -20,22 +20,23 @@ export function startRunJump(mountId, state, onGameEnd) {
   const mount = document.getElementById(mountId);
   mount.style.position = 'relative';
 
-  // HUD: Sol Alt Analog Joystick + Sağ Alt Zıplama Butonu
+  let currentLevel = Math.max(1, parseInt(localStorage.getItem('animeverse_rj_level') || '1', 10));
+  let lives = 3;
+  let invulnTimer = 0;
+
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:absolute; inset:0; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:14px 18px; z-index:10; touch-action:none;';
   overlay.innerHTML = `
-    <div style="display:flex; justify-content:space-between; font-weight:bold; text-shadow:1px 1px 4px #000; font-size:0.95rem;">
-      <span id="rj-score">Skor: 0</span>
-      <span>${state.selectedChar === 'kuro' ? '🥷 Çift Zıplama Aktif' : '🕹️ Joystick: İleri-Geri • ▲ Zıpla'}</span>
+    <div style="display:flex; justify-content:space-between; align-items:center; font-weight:bold; text-shadow:1px 1px 4px #000; font-size:0.95rem; flex-wrap:wrap; gap:8px;">
+      <span id="rj-level-badge" style="background:rgba(0,0,0,0.65); border:1px solid #ffd700; padding:4px 12px; border-radius:20px; color:#ffd700;">SEVİYE ${currentLevel} | ❤️❤️❤️</span>
+      <span id="rj-score">Skor: 0 | İlerleme: 0%</span>
+      <span id="rj-toast" style="color:#00f3ff;">🕹️ Joystick: İleri-Geri • ▲ Zıpla</span>
     </div>
     <div style="display:flex; justify-content:space-between; align-items:flex-end; pointer-events:auto; padding-bottom:6px;">
-      <!-- SOL ALT: Sanal Analog Joystick -->
-      <div id="rj-joy-zone" style="width:115px; height:115px; border-radius:50%; background:rgba(255,255,255,0.14); border:2px solid #00f3ff; backdrop-filter:blur(4px); position:relative; display:flex; justify-content:center; align-items:center; touch-action:none;">
-        <div id="rj-joy-knob" style="width:46px; height:46px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #ffffff, #94a3b8); box-shadow:0 4px 12px rgba(0,0,0,0.6); pointer-events:none;"></div>
+      <div id="rj-joy-zone" style="width:132px; height:132px; border-radius:50%; background:rgba(255,255,255,0.14); border:2px solid #00f3ff; backdrop-filter:blur(4px); position:relative; display:flex; justify-content:center; align-items:center; touch-action:none;">
+        <div id="rj-joy-knob" style="width:50px; height:50px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #ffffff, #94a3b8); box-shadow:0 4px 12px rgba(0,0,0,0.6); pointer-events:none; will-change:transform;"></div>
       </div>
-
-      <!-- SAĞ ALT: Zıplama Butonu -->
-      <button id="rj-jump" style="width:118px; height:82px; border-radius:22px; background:${era.accent}; border:3px solid #fff; color:#fff; font-weight:bold; font-size:1.1rem; box-shadow:0 0 18px rgba(0,0,0,0.6); touch-action:none;">▲ ZIPLA</button>
+      <button id="rj-jump" style="width:124px; height:86px; border-radius:22px; background:${era.accent}; border:3px solid #fff; color:#fff; font-weight:bold; font-size:1.1rem; box-shadow:0 0 18px rgba(0,0,0,0.6); touch-action:none;">▲ ZIPLA</button>
     </div>
   `;
   mount.appendChild(overlay);
@@ -69,7 +70,7 @@ export function startRunJump(mountId, state, onGameEnd) {
 
   const pillars = [];
   for (let i = 0; i < 8; i++) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.8, 7, 0.8), new THREE.MeshStandardMaterial({ color: era.secondary, emissive: era.secondary, emissiveIntensity: 0.2 }));
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.8, 7, 0.8), new THREE.MeshStandardMaterial({ color: era.secondary, emissive: era.secondary, emissiveIntensity: 0.25 }));
     p.position.set(-14 + i * 4.5, 3.5, -3.5);
     scene.add(p);
     pillars.push(p);
@@ -102,56 +103,55 @@ export function startRunJump(mountId, state, onGameEnd) {
     }
   };
 
-  window.addEventListener('keydown', (e) => {
+  const onKeyDown = (e) => {
     keys[e.code] = true;
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') triggerJump();
-  });
-  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  };
+  const onKeyUp = (e) => { keys[e.code] = false; };
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
 
-  // Multi-Touch Analog Joystick
+  // Yüksek Hassasiyetli Dinamik Joystick
   const joyZone = document.getElementById('rj-joy-zone');
   const joyKnob = document.getElementById('rj-joy-knob');
   let joyTouchId = null;
   let joyX = 0;
+  let originX = 0;
+  let originY = 0;
 
   function updateJoy(cx, cy) {
-    const rect = joyZone.getBoundingClientRect();
-    let dx = (cx - (rect.left + rect.width / 2)) / (rect.width / 2);
-    let dy = (cy - (rect.top + rect.height / 2)) / (rect.height / 2);
-    const mag = Math.hypot(dx, dy);
-    if (mag > 1) { dx /= mag; dy /= mag; }
-    joyX = dx;
-    joyKnob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
+    const rawDx = cx - originX;
+    const rawDy = cy - originY;
+    const dist = Math.min(Math.hypot(rawDx, rawDy), 44);
+    const angle = Math.atan2(rawDy, rawDx);
+    joyKnob.style.transform = `translate3d(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px, 0)`;
+    joyX = Math.hypot(rawDx, rawDy) < 4 ? 0 : THREE.MathUtils.clamp(rawDx / 44, -1, 1);
   }
 
   joyZone.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     if (joyTouchId === null && e.changedTouches.length > 0) {
       joyTouchId = e.changedTouches[0].identifier;
-      updateJoy(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      originX = e.changedTouches[0].clientX;
+      originY = e.changedTouches[0].clientY;
     }
   }, { passive: false });
 
-  document.addEventListener('touchmove', (e) => { if (joyTouchId === null) return;
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === joyTouchId) {
-        updateJoy(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
-      }
-    }
-  }, { passive: false });
-
-  const endJoy = (e) => {
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === joyTouchId) {
-        joyTouchId = null;
-        joyX = 0;
-        joyKnob.style.transform = 'translate(0px, 0px)';
-      }
+  const onDocTouchMove = (e) => {
+    if (joyTouchId === null) return;
+    for (let i = 0; i < e.touches.length; i++) {
+      if (e.touches[i].identifier === joyTouchId) { updateJoy(e.touches[i].clientX, e.touches[i].clientY); break; }
     }
   };
-  window.addEventListener('touchend', endJoy);
-  window.addEventListener('touchcancel', endJoy);
+  const onDocTouchEnd = (e) => {
+    if (joyTouchId === null) return;
+    let active = false;
+    for (let i = 0; i < e.touches.length; i++) { if (e.touches[i].identifier === joyTouchId) active = true; }
+    if (!active) { joyTouchId = null; joyX = 0; joyKnob.style.transform = 'translate3d(0px, 0px, 0)'; }
+  };
+  document.addEventListener('touchmove', onDocTouchMove, { passive: false });
+  document.addEventListener('touchend', onDocTouchEnd);
+  document.addEventListener('touchcancel', onDocTouchEnd);
 
   document.getElementById('rj-jump').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); triggerJump(); }, { passive: false });
   document.getElementById('rj-jump').addEventListener('mousedown', (e) => { e.stopPropagation(); triggerJump(); });
@@ -189,20 +189,49 @@ export function startRunJump(mountId, state, onGameEnd) {
       scene.add(coin);
       entities.push(coin);
     }
-  }, Math.max(750, 1450 / diff.speedMult));
+  }, Math.max(680, (1450 - currentLevel * 35) / diff.speedMult));
 
-  let score = 0, isGameOver = false, animId, runCycle = 0;
-  const worldSpeed = 0.13 * diff.speedMult;
+  let score = 0, levelProgress = 0, isGameOver = false, animId, runCycle = 0;
+
+  function updateHud() {
+    const hearts = '❤️'.repeat(Math.max(0, lives)) + (hasShield ? '🛡️' : '');
+    document.getElementById('rj-level-badge').textContent = `SEVİYE ${currentLevel} | ${hearts}`;
+    const pct = Math.min(100, Math.floor((levelProgress / 100) * 100));
+    document.getElementById('rj-score').textContent = `Skor: ${Math.floor(score)} | Seviye İlerlemesi: %${pct}`;
+  }
+  updateHud();
 
   function animate() {
     if (isGameOver) return;
     animId = requestAnimationFrame(animate);
     runCycle += 0.22;
-    score += 0.25 * diff.rewardMult;
+    const worldSpeed = (0.125 + (currentLevel - 1) * 0.012) * diff.speedMult;
 
-    let vx = joyX * 0.22;
-    if (keys['ArrowLeft'] || keys['KeyA']) vx -= 0.12;
-    if (keys['ArrowRight'] || keys['KeyD']) vx += 0.12;
+    score += 0.25 * diff.rewardMult;
+    levelProgress += 0.14;
+
+    // Seviye Atlama ve Kaydetme
+    if (levelProgress >= 100) {
+      levelProgress = 0;
+      currentLevel++;
+      localStorage.setItem('animeverse_rj_level', String(currentLevel));
+      sound.playWin();
+      const lvlColors = [0x1b2e1e, 0x1e1b4b, 0x3b0764, 0x451a03, 0x0f172a];
+      scene.background = new THREE.Color(lvlColors[currentLevel % lvlColors.length]);
+      scene.fog.color.copy(scene.background);
+      document.getElementById('rj-toast').textContent = `🎉 SEVİYE ${currentLevel} AÇILDI!`;
+    }
+
+    if (invulnTimer > 0) {
+      invulnTimer--;
+      hero.visible = Math.floor(invulnTimer / 4) % 2 === 0;
+    } else {
+      hero.visible = true;
+    }
+
+    let vx = joyX * 0.24;
+    if (keys['ArrowLeft'] || keys['KeyA']) vx -= 0.2;
+    if (keys['ArrowRight'] || keys['KeyD']) vx += 0.2;
     hero.position.x = THREE.MathUtils.clamp(hero.position.x + vx, -7.2, 5.5);
 
     hero.position.y += velY;
@@ -258,16 +287,33 @@ export function startRunJump(mountId, state, onGameEnd) {
           continue;
         }
 
+        if (invulnTimer > 0) continue;
+
         if (isOverdrive || hasShield) {
           if (!isOverdrive) { hasShield = false; shieldSphere.visible = false; }
           sound.playExplosion();
           scene.remove(ent);
           entities.splice(i, 1);
+          updateHud();
           continue;
         }
 
-        finish3DRunJump();
-        return;
+        // 3 Can Kontrolü ve Kaldığı Yerden Dirilme
+        scene.remove(ent);
+        entities.splice(i, 1);
+        lives--;
+        sound.playExplosion();
+
+        if (lives > 0) {
+          invulnTimer = 75;
+          document.getElementById('rj-toast').textContent = `💔 1 CAN GİTTİ! KALAN CAN: ${lives}`;
+          updateHud();
+          continue;
+        } else {
+          updateHud();
+          finish3DRunJump();
+          return;
+        }
       }
 
       if (ent.position.x < -12) {
@@ -276,7 +322,7 @@ export function startRunJump(mountId, state, onGameEnd) {
       }
     }
 
-    document.getElementById('rj-score').textContent = `Skor: ${Math.floor(score)} ${isOverdrive ? '⚡ OVERDRIVE' : ''}`;
+    updateHud();
     renderer.render(scene, camera);
   }
   animate();
@@ -292,10 +338,10 @@ export function startRunJump(mountId, state, onGameEnd) {
     const endBox = document.createElement('div');
     endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.92); border:2px solid #00f3ff; padding:25px 40px; border-radius:14px; text-align:center; color:#ffd700; font-size:20px; font-weight:bold; z-index:20; pointer-events:auto;';
     endBox.innerHTML = `
-      🏃‍♂️ BOYUT KOŞUSU BİTTİ!<br/><br/>
+      💀 OYUN BİTTİ! (Seviye ${currentLevel})<br/><br/>
       Skor: ${Math.floor(score)} | Altın: +${earnedGold} 🪙
       <div style="display:flex; gap:10px; justify-content:center; margin-top:16px;">
-        <button onclick="document.getElementById('btn-restart-game').click()" style="padding:10px 18px; border-radius:8px; background:#f59e0b; color:#000; border:none; font-weight:bold; cursor:pointer;">🔄 Tekrar Oyna</button>
+        <button onclick="document.getElementById('btn-restart-game').click()" style="padding:10px 18px; border-radius:8px; background:#f59e0b; color:#000; border:none; font-weight:bold; cursor:pointer;">🔄 Yeniden Başla</button>
         <button onclick="document.getElementById('btn-back-lobby').click()" style="padding:10px 18px; border-radius:8px; background:#ef4444; color:#fff; border:none; font-weight:bold; cursor:pointer;">🚪 Çıkış</button>
       </div>
     `;
@@ -303,5 +349,16 @@ export function startRunJump(mountId, state, onGameEnd) {
     onGameEnd(earnedGold);
   }
 
-  return () => { isGameOver = true; sound.stopMusic(); clearInterval(spawnTimer); cancelAnimationFrame(animId); renderer.dispose(); };
+  return () => {
+    isGameOver = true;
+    sound.stopMusic();
+    clearInterval(spawnTimer);
+    cancelAnimationFrame(animId);
+    document.removeEventListener('touchmove', onDocTouchMove);
+    document.removeEventListener('touchend', onDocTouchEnd);
+    document.removeEventListener('touchcancel', onDocTouchEnd);
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    renderer.dispose();
+  };
 }

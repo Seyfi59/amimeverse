@@ -199,7 +199,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
   playerAvatar.visible = false;
   scene.add(playerAvatar);
 
-  let level = 1, kills = 0, killsNeeded = 10, score = 0, hp = 3;
+  let level = Math.max(1, parseInt(localStorage.getItem("animeverse_fps_level") || "1", 10)), kills = 0, killsNeeded = 8 + level * 2, score = 0, hp = 3;
   let isBossMode = false, bossMesh = null, bossHp = 100, bossMaxHp = 100;
   let isGameOver = false, lastShotTime = 0, activeWeapon = 'spear', isScoped = false;
   const fireCooldown = isOverdrive ? 110 : (state.selectedChar === 'nova' ? 180 : 250);
@@ -642,7 +642,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
           bossRocks.length = 0;
 
           isBossMode = false;
-          level++;
+          level++; localStorage.setItem("animeverse_fps_level", String(level));
           kills = 0;
           killsNeeded += 5;
           score += 300 * diff.rewardMult;
@@ -666,7 +666,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
       if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 0.17;
       if (keys['KeyD'] || keys['ArrowRight']) moveX += 0.17;
 
-      camera.position.x = THREE.MathUtils.clamp(camera.position.x + moveX, -10.5, 10.5);
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x + moveX, -10.5, 10.5); if (Math.abs(moveX) > 0.01 && aimTouchId === null) { const targetYaw = -camera.position.x * 0.038; camera.rotation.y = THREE.MathUtils.lerp(camera.rotation.y, targetYaw, 0.08); }
       camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.75 + Math.sin(tick * 2) * 0.03, 0.15);
       camera.position.z = THREE.MathUtils.lerp(camera.position.z, 9, 0.1);
 
