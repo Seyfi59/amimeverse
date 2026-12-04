@@ -4,6 +4,7 @@ import { sound } from './audio/soundEngine.js';
 import { startBlockBreaker } from './games/blockBreaker.js';
 import { startRunJump } from './games/runJump.js';
 import { startFpsArena } from './games/fpsArena.js';
+import { startOpenWorldRpg } from './games/openWorldRpg.js';
 import { submitOnlineScore, fetchTopScores } from './supabaseClient.js';
 
 const state = JSON.parse(localStorage.getItem('animeverse_save')) || {
@@ -187,7 +188,7 @@ function launchGame(gameId) {
     activeGameDestroyer = startBlockBreaker('canvas-mount', state, handleReward);
   } else if (gameId === 'runJump') {
     activeGameDestroyer = startRunJump('canvas-mount', state, handleReward);
-  } else if (gameId === 'fpsArena') {
+  } else if (gameId === 'openWorldRpg') { activeGameDestroyer = startOpenWorldRpg('canvas-mount', state, handleReward); } else if (gameId === 'fpsArena') {
     activeGameDestroyer = startFpsArena('canvas-mount', state, handleReward);
   }
 }
