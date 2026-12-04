@@ -2,6 +2,7 @@
 import { ERAS, DIFFICULTIES } from '../themes/eras.js';
 import { sound } from '../audio/soundEngine.js';
 import { create3DAnimeCharacter } from '../characters/anime3DBuilder.js';
+import { getTextures } from '../utils/textureFactory.js';
 
 export function startFpsArena(mountId, state, onGameEnd) {
   const era = ERAS[state.selectedEra];
@@ -20,243 +21,314 @@ export function startFpsArena(mountId, state, onGameEnd) {
   const mount = document.getElementById(mountId);
   mount.style.position = 'relative';
 
-  // HUD, Boss Can Barı ve Mobil Yön Kontrolleri
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:12px; z-index:10;';
+  overlay.style.cssText = 'position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:16px; z-index:10;';
   overlay.innerHTML = `
     <div>
-      <div style="display:flex; justify-content:space-between; font-weight:bold; text-shadow:1px 1px 4px #000; font-size:0.92rem;">
+      <div style="display:flex; justify-content:space-between; font-weight:bold; text-shadow:1px 1px 4px #000; font-size:1.05rem;">
         <span id="fps-score">Seviye 1 | Av: 0/10 | Can: ❤️❤️❤️</span>
         <span id="fps-weapon">🗡️ Mızrak & 🪨 Taş Sapanı</span>
       </div>
-      <div id="boss-hud" style="display:none; margin-top:8px; background:rgba(0,0,0,0.75); border:2px solid #ef4444; border-radius:8px; padding:6px 10px;">
-        <div style="display:flex; justify-content:space-between; font-size:0.85rem; color:#fca5a5; font-weight:bold; margin-bottom:4px;">
-          <span>🦖 DEV T-REX BOSS (ÜSTTEN GÖRÜNÜM AKTİF!)</span>
+      <div id="boss-hud" style="display:none; margin-top:10px; background:rgba(0,0,0,0.82); border:2px solid #ef4444; border-radius:10px; padding:8px 14px; max-width:650px; margin-left:auto; margin-right:auto;">
+        <div style="display:flex; justify-content:space-between; font-size:0.9rem; color:#fca5a5; font-weight:bold; margin-bottom:5px;">
+          <span>🦖 DEV T-REX BOSS (ÜSTTEN TAKTİK GÖRÜNÜM)</span>
           <span id="boss-hp-text">100%</span>
         </div>
-        <div style="width:100%; height:10px; background:#333; border-radius:5px; overflow:hidden;">
+        <div style="width:100%; height:12px; background:#222; border-radius:6px; overflow:hidden;">
           <div id="boss-hp-bar" style="width:100%; height:100%; background:linear-gradient(90deg, #ef4444, #f59e0b); transition:width 0.15s;"></div>
         </div>
       </div>
     </div>
 
-    <div id="crosshair" style="align-self:center; font-size:32px; color:#ffd700; text-shadow:0 0 10px #ff4500; transition:transform 0.08s;">⊕</div>
+    <div id="crosshair" style="align-self:center; font-size:36px; color:#ffd700; text-shadow:0 0 12px #ff4500; transition:transform 0.08s;">⊕</div>
 
     <div style="display:flex; justify-content:space-between; align-items:flex-end;">
-      <div style="display:flex; gap:6px; pointer-events:auto;">
-        <button id="fps-left" style="padding:10px 14px; border-radius:8px; background:rgba(0,0,0,0.55); color:#fff; border:1px solid #ffd700; font-weight:bold;">◀ SOL</button>
-        <button id="fps-up" style="display:none; padding:10px 14px; border-radius:8px; background:rgba(0,0,0,0.55); color:#fff; border:1px solid #ffd700; font-weight:bold;">▲ İLERİ</button>
-        <button id="fps-down" style="display:none; padding:10px 14px; border-radius:8px; background:rgba(0,0,0,0.55); color:#fff; border:1px solid #ffd700; font-weight:bold;">▼ GERİ</button>
-        <button id="fps-right" style="padding:10px 14px; border-radius:8px; background:rgba(0,0,0,0.55); color:#fff; border:1px solid #ffd700; font-weight:bold;">SAĞ ▶</button>
+      <div style="display:flex; gap:8px; pointer-events:auto;">
+        <button id="fps-left" style="padding:11px 16px; border-radius:8px; background:rgba(0,0,0,0.6); color:#fff; border:1px solid #ffd700; font-weight:bold;">◀ SOL</button>
+        <button id="fps-up" style="display:none; padding:11px 16px; border-radius:8px; background:rgba(0,0,0,0.6); color:#fff; border:1px solid #ffd700; font-weight:bold;">▲ İLERİ</button>
+        <button id="fps-down" style="display:none; padding:11px 16px; border-radius:8px; background:rgba(0,0,0,0.6); color:#fff; border:1px solid #ffd700; font-weight:bold;">▼ GERİ</button>
+        <button id="fps-right" style="padding:11px 16px; border-radius:8px; background:rgba(0,0,0,0.6); color:#fff; border:1px solid #ffd700; font-weight:bold;">SAĞ ▶</button>
       </div>
-      <div style="text-align:right; font-size:11px; color:#fef08a; text-shadow:1px 1px 3px #000;">
-        A/D: Sağa-Sola Kaç • Tıkla: Mızrak & Sapan Atışı<br/>Boss'ta W/A/S/D ile Tüm Yönlere Kaç!
+      <div style="text-align:right; font-size:12px; color:#fef08a; text-shadow:1px 1px 4px #000;">
+        A/D: Sağa-Sola Kaç • Tıkla: Mızrak & Sapan Atışı<br/>Boss'ta W/A/S/D ile Tüm Yönlere Hareket Et!
       </div>
     </div>
   `;
   mount.appendChild(overlay);
 
-  const width = 800;
-  const height = 480;
+  // Geniş 16:9 Sinematik Çözünürlük
+  const width = 1280;
+  const height = 720;
   const scene = new THREE.Scene();
 
-  // Antik Çağ Sıcak Tarih Öncesi Gökyüzü ve Atmosfer
-  const skyColor = state.selectedEra === 'ancient' ? '#3b2314' : era.bgColor;
+  const skyColor = state.selectedEra === 'ancient' ? '#4a2511' : era.bgColor;
   scene.background = new THREE.Color(skyColor);
-  scene.fog = new THREE.FogExp2(skyColor, 0.022);
+  scene.fog = new THREE.FogExp2(skyColor, 0.016);
 
-  const camera = new THREE.PerspectiveCamera(68, width / height, 0.1, 120);
-  camera.position.set(0, 1.7, 7);
+  const camera = new THREE.PerspectiveCamera(65, width / height, 0.1, 160);
+  camera.position.set(0, 1.75, 8);
   camera.rotation.order = 'YXZ';
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(width, height);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   mount.appendChild(renderer.domElement);
 
-  // Işıklandırma ve Tarih Öncesi Güneş
-  scene.add(new THREE.AmbientLight(0xffeedd, 0.85));
-  const sunLight = new THREE.DirectionalLight(0xffb703, 1.8);
-  sunLight.position.set(10, 20, -15);
+  const textures = getTextures(state.selectedEra);
+
+  // Gerçekçi Çok Katmanlı Işıklandırma ve Gölgeler
+  const hemiLight = new THREE.HemisphereLight(0xffeedd, 0x2b1d0e, 0.8);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xffb703, 2.0);
+  sunLight.position.set(14, 26, -12);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 1024;
+  sunLight.shadow.mapSize.height = 1024;
+  sunLight.shadow.camera.near = 1;
+  sunLight.shadow.camera.far = 75;
+  const d = 22;
+  sunLight.shadow.camera.left = -d;
+  sunLight.shadow.camera.right = d;
+  sunLight.shadow.camera.top = d;
+  sunLight.shadow.camera.bottom = -d;
   scene.add(sunLight);
 
-  const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(3.5, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff9e00 }));
-  sunOrb.position.set(0, 14, -45);
-  scene.add(sunOrb);
+  // Arka Planda Volkanik Dağ Sıradağları ve Parlayan Krater
+  for (let m = -2; m <= 2; m++) {
+    const isVolcano = m === 0;
+    const mHeight = isVolcano ? 22 : 14 + Math.abs(m) * 3;
+    const mountain = new THREE.Mesh(
+      new THREE.ConeGeometry(16, mHeight, 9),
+      new THREE.MeshStandardMaterial({ color: isVolcano ? 0x2b1912 : 0x3d2817, roughness: 0.95 })
+    );
+    mountain.position.set(m * 18, mHeight / 2 - 1, -58 - Math.abs(m) * 4);
+    scene.add(mountain);
 
-  // Antik Çağ Toprak & Yosun Zemini
+    if (isVolcano) {
+      const lavaGlow = new THREE.Mesh(
+        new THREE.ConeGeometry(4.2, 3, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff4500 })
+      );
+      lavaGlow.position.set(0, mHeight - 1.2, -58);
+      scene.add(lavaGlow);
+    }
+  }
+
+  // Dokulu Antik Çağ Vadisi Zemini (BumpMap derinlikli)
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(50, 70),
-    new THREE.MeshStandardMaterial({ color: state.selectedEra === 'ancient' ? 0x4a3520 : 0x1e293b, roughness: 0.9 })
+    new THREE.PlaneGeometry(70, 90),
+    new THREE.MeshStandardMaterial({
+      map: textures.groundTex,
+      bumpMap: textures.groundTex,
+      bumpScale: 0.15,
+      roughness: 0.85
+    })
   );
   ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
   scene.add(ground);
 
-  const gridHelper = new THREE.GridHelper(44, 22, era.accent, 0x3d2b1f);
-  gridHelper.position.y = 0.02;
-  scene.add(gridHelper);
+  // Yanlarda Lav / Su Nehirleri
+  const riverMat = new THREE.MeshBasicMaterial({ color: state.selectedEra === 'ancient' ? 0xea580c : 0x0284c7, transparent: true, opacity: 0.75 });
+  const riverL = new THREE.Mesh(new THREE.PlaneGeometry(6, 90), riverMat);
+  riverL.rotation.x = -Math.PI / 2;
+  riverL.position.set(-16.5, 0.03, -10);
+  const riverR = riverL.clone();
+  riverR.position.set(16.5, 0.03, -10);
+  scene.add(riverL, riverR);
 
-  // Antik Tapınak Sütunları, Kayalar ve Tarih Öncesi Ağaçlar
+  // Antik Tapınak Sütunları, Kemerler, Kayalar ve Palmiye Ağaçları
   const torchFlames = [];
-  for (let i = 0; i < 10; i++) {
-    const side = i % 2 === 0 ? -11 : 11;
-    const zPos = 4 - Math.floor(i / 2) * 8;
+  const palmCrowns = [];
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 === 0 ? -12.5 : 12.5;
+    const zPos = 6 - Math.floor(i / 2) * 8.5;
 
-    // Antik Taş Sütun
+    // Kaide ve Dokulu Taş Sütun
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.8, 2.1), new THREE.MeshStandardMaterial({ map: textures.stoneTex }));
+    base.position.set(side, 0.4, zPos);
+    base.castShadow = true;
+    base.receiveShadow = true;
+
     const pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.65, 0.8, 6.5, 10),
-      new THREE.MeshStandardMaterial({ color: 0x8d7b68, roughness: 0.85 })
+      new THREE.CylinderGeometry(0.7, 0.85, 7.2, 12),
+      new THREE.MeshStandardMaterial({ map: textures.stoneTex, bumpMap: textures.stoneTex, bumpScale: 0.08, roughness: 0.75 })
     );
-    pillar.position.set(side, 3.25, zPos);
-    scene.add(pillar);
+    pillar.position.set(side, 4.2, zPos);
+    pillar.castShadow = true;
+    scene.add(base, pillar);
 
-    // Sütun Üstü Meşale Ateşi
-    const flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.4, 0.9, 6),
-      new THREE.MeshBasicMaterial({ color: 0xff5400 })
-    );
-    flame.position.set(side, 6.9, zPos);
+    // Meşale Çanağı ve Ateşi
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 7), new THREE.MeshBasicMaterial({ color: 0xff6b00 }));
+    flame.position.set(side, 8.2, zPos);
     scene.add(flame);
     torchFlames.push(flame);
 
-    // Tarih Öncesi Palmiye / Eğrelti Ağacı
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 4.5, 6), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
-    trunk.position.set(side * 1.35, 2.25, zPos - 3);
-    const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.8, 7), new THREE.MeshStandardMaterial({ color: 0x2d6a4f }));
-    leaves.position.set(side * 1.35, 4.8, zPos - 3);
-    scene.add(trunk, leaves);
+    // Çok Katmanlı Tarih Öncesi Palmiye Ağacı
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 5.5, 8), new THREE.MeshStandardMaterial({ color: 0x4a2e16 }));
+    trunk.position.set(side * 1.15, 2.75, zPos - 4);
+    trunk.castShadow = true;
+
+    const crown = new THREE.Group();
+    for (let leaf = 0; leaf < 6; leaf++) {
+      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.6, 2.8, 5), new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.7 }));
+      frond.position.y = 5.4;
+      frond.rotation.z = 1.1;
+      frond.rotation.y = (leaf / 6) * Math.PI * 2;
+      crown.add(frond);
+    }
+    crown.position.set(side * 1.15, 0, zPos - 4);
+    scene.add(trunk, crown);
+    palmCrowns.push(crown);
   }
 
-  // Birinci Şahıs Eller: Sağ Elde Mızrak, Sol Elde Taş Sapanı
+  // Havada Süzülen Ortam Parçacıkları (Kül / Ateş Böcekleri)
+  const emberGeo = new THREE.BufferGeometry();
+  const emberPos = new Float32Array(450);
+  for (let i = 0; i < 450; i += 3) {
+    emberPos[i] = (Math.random() - 0.5) * 32;
+    emberPos[i + 1] = Math.random() * 10;
+    emberPos[i + 2] = 8 - Math.random() * 55;
+  }
+  emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+  const embers = new THREE.Points(emberGeo, new THREE.PointsMaterial({ color: 0xffb703, size: 0.16 }));
+  scene.add(embers);
+
+  // 1. Şahıs Silahlar: Sağ Elde Mızrak, Sol Elde Taş Sapanı
   const fpWeapons = new THREE.Group();
-
-  // Sağ El: Mızrak (Spear)
   const spearGroup = new THREE.Group();
-  const spearShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.8, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+  const spearShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.038, 1.9, 8), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
   spearShaft.rotation.x = Math.PI / 2;
-  const spearTip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.8 }));
+  const spearTip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.38, 6), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 }));
   spearTip.rotation.x = -Math.PI / 2;
-  spearTip.position.z = -1.05;
+  spearTip.position.z = -1.1;
   spearGroup.add(spearShaft, spearTip);
-  spearGroup.position.set(0.55, -0.35, -0.75);
+  spearGroup.position.set(0.6, -0.38, -0.8);
 
-  // Sol El: Y-Şekilli Taş Sapanı (Slingshot)
   const slingGroup = new THREE.Group();
-  const slingHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
-  const slingForkL = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.25, 6), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
-  slingForkL.position.set(-0.08, 0.22, 0);
-  slingForkL.rotation.z = 0.4;
+  const slingHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.38, 8), new THREE.MeshStandardMaterial({ color: 0x4a2e16 }));
+  const slingForkL = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.28, 6), new THREE.MeshStandardMaterial({ color: 0x4a2e16 }));
+  slingForkL.position.set(-0.09, 0.24, 0);
+  slingForkL.rotation.z = 0.42;
   const slingForkR = slingForkL.clone();
-  slingForkR.position.set(0.08, 0.22, 0);
-  slingForkR.rotation.z = -0.4;
-  const loadedStone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.07), new THREE.MeshStandardMaterial({ color: 0x9ca3af }));
-  loadedStone.position.set(0, 0.25, 0);
+  slingForkR.position.set(0.09, 0.24, 0);
+  slingForkR.rotation.z = -0.42;
+  const loadedStone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+  loadedStone.position.set(0, 0.27, 0);
   slingGroup.add(slingHandle, slingForkL, slingForkR, loadedStone);
-  slingGroup.position.set(-0.55, -0.38, -0.75);
+  slingGroup.position.set(-0.6, -0.4, -0.8);
 
   fpWeapons.add(spearGroup, slingGroup);
   camera.add(fpWeapons);
   scene.add(camera);
 
-  // Boss Fight İçin 3D Anime Karakteri (Üstten Görünümde Ortaya Çıkar)
+  // Boss Fight İçin 3D Anime Karakteri
   const playerAvatar = create3DAnimeCharacter(state.selectedChar, isOverdrive);
   playerAvatar.visible = false;
   scene.add(playerAvatar);
 
-  // Oyun Durum Değişkenleri
-  let level = 1;
-  let kills = 0;
-  let killsNeeded = 10;
-  let score = 0;
-  let hp = 3;
-  let isBossMode = false;
-  let bossMesh = null;
-  let bossHp = 100;
-  let bossMaxHp = 100;
-  let isGameOver = false;
-  let lastShotTime = 0;
-  let shotToggle = false; // Mızrak ve Taş Sapanı sırayla ateş eder
+  let level = 1, kills = 0, killsNeeded = 10, score = 0, hp = 3;
+  let isBossMode = false, bossMesh = null, bossHp = 100, bossMaxHp = 100;
+  let isGameOver = false, lastShotTime = 0, shotToggle = false;
   const fireCooldown = isOverdrive ? 110 : (state.selectedChar === 'nova' ? 180 : 250);
 
-  const dinosaurs = [];
-  const projectiles = [];
-  const bossRocks = [];
-  const shards = [];
+  const dinosaurs = [], projectiles = [], bossRocks = [], shards = [];
 
-  if (isOverdrive) {
-    setTimeout(() => { isOverdrive = false; }, 10000);
-  }
+  if (isOverdrive) setTimeout(() => { isOverdrive = false; }, 10000);
 
-  // Patlama / Kan / Kıvılcım Parçacıkları
-  function spawnBurst(pos, color, count = 10) {
+  function spawnBurst(pos, color, count = 12) {
     for (let i = 0; i < count; i++) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), new THREE.MeshBasicMaterial({ color }));
+      const p = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18), new THREE.MeshBasicMaterial({ color }));
       p.position.copy(pos);
-      p.userData.vel = new THREE.Vector3((Math.random() - 0.5) * 0.3, Math.random() * 0.25, (Math.random() - 0.5) * 0.3);
-      p.userData.life = 24;
+      p.userData.vel = new THREE.Vector3((Math.random() - 0.5) * 0.32, Math.random() * 0.28, (Math.random() - 0.5) * 0.32);
+      p.userData.life = 25;
       scene.add(p);
       shards.push(p);
     }
   }
 
-  // 3D Yırtıcı Dinozor Modeli Üretici (Velociraptor & Triceratops)
+  // Detaylı Anatomik 3D Dinozor Oluşturucu (Bacaklı, Çeneli, Pullu Derili)
   function spawnDinosaur() {
     const dino = new THREE.Group();
     const isRaptor = Math.random() > 0.35;
-    const skinColor = isRaptor ? 0x3f6212 : 0x7c2d12;
-    const mat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.6 });
+    const dinoMat = new THREE.MeshStandardMaterial({
+      map: textures.scaleTex,
+      bumpMap: textures.scaleTex,
+      bumpScale: 0.06,
+      color: isRaptor ? 0x65a30d : 0xb45309,
+      roughness: 0.65
+    });
 
-    // Gövde ve Kuyruk
-    const body = new THREE.Mesh(new THREE.BoxGeometry(isRaptor ? 0.8 : 1.3, isRaptor ? 0.9 : 1.2, isRaptor ? 1.8 : 2.2), mat);
-    body.position.y = 1.0;
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.5, 6), mat);
+    // Kaslı Gövde & Boyun
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(isRaptor ? 0.45 : 0.72, isRaptor ? 1.1 : 1.4, 8, 12), dinoMat);
+    torso.rotation.x = Math.PI / 2;
+    torso.position.y = 1.15;
+    torso.castShadow = true;
+
+    // Uzun Kuyruk
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.9, 8), dinoMat);
     tail.rotation.x = -Math.PI / 2;
-    tail.position.set(0, 1.1, -1.5);
+    tail.position.set(0, 1.2, -1.6);
 
-    // Kafa ve Keskin Dişler / Boynuzlar
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.6, 0.9), mat);
-    head.position.set(0, 1.55, 1.05);
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
-    eyeL.position.set(-0.33, 1.65, 1.1);
+    // Kafa ve Keskin Dişli Çene
+    const skull = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.55, 0.95), dinoMat);
+    skull.position.set(0, 1.65, 1.05);
+    skull.castShadow = true;
+
+    const toothMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (let t = -1; t <= 1; t++) {
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 4), toothMat);
+      tooth.rotation.x = Math.PI;
+      tooth.position.set(t * 0.18, 1.35, 1.35);
+      dino.add(tooth);
+    }
+
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    eyeL.position.set(-0.33, 1.75, 1.1);
     const eyeR = eyeL.clone();
-    eyeR.position.set(0.33, 1.65, 1.1);
+    eyeR.position.set(0.33, 1.75, 1.1);
 
-    dino.add(body, tail, head, eyeL, eyeR);
+    // Hareketli Bacaklar
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.9, 0.3), dinoMat);
+    legL.position.set(-0.4, 0.45, 0.1);
+    const legR = legL.clone();
+    legR.position.set(0.4, 0.45, 0.1);
+
+    dino.add(torso, tail, skull, eyeL, eyeR, legL, legR);
 
     if (!isRaptor) {
-      // Triceratops Boynuzları
-      const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.7, 6), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
+      const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.85, 6), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
       horn1.rotation.x = Math.PI / 2;
-      horn1.position.set(-0.22, 1.75, 1.65);
+      horn1.position.set(-0.24, 1.85, 1.75);
       const horn2 = horn1.clone();
-      horn2.position.set(0.22, 1.75, 1.65);
+      horn2.position.set(0.24, 1.85, 1.75);
       dino.add(horn1, horn2);
     }
 
-    dino.position.set((Math.random() - 0.5) * 16, 0, -28);
+    dino.position.set((Math.random() - 0.5) * 18, 0, -34);
     dino.userData = {
       hp: isRaptor ? 1 : 2,
-      speed: (isRaptor ? 0.11 : 0.075) * diff.speedMult * (1 + (level - 1) * 0.15)
+      speed: (isRaptor ? 0.12 : 0.08) * diff.speedMult * (1 + (level - 1) * 0.15),
+      legL, legR
     };
     scene.add(dino);
     dinosaurs.push(dino);
   }
 
-  // Dev 3D T-REX BOSS Oluşturucu (Üstten Görünüm Boss Fight)
+  // Dev 3D T-REX BOSS (Detaylı Pullu Deri, Sırt Dikenleri, Dev Çene)
   function startTRexBossFight() {
     isBossMode = true;
     sound.playExplosion();
-
-    // Sahnedeki normal dinozorları temizle
     dinosaurs.forEach(d => scene.remove(d));
     dinosaurs.length = 0;
 
-    // 1. Şahıs silahlarını gizle, 3D Anime Karakterini sahneye çıkar
     fpWeapons.visible = false;
     playerAvatar.visible = true;
-    playerAvatar.position.set(0, 0, 6);
+    playerAvatar.position.set(0, 0, 7);
 
-    // Boss Can Barını Aç
-    bossMaxHp = (12 + level * 6) * diff.rewardMult;
+    bossMaxHp = (14 + level * 6) * diff.rewardMult;
     bossHp = bossMaxHp;
     document.getElementById('boss-hud').style.display = 'block';
     document.getElementById('crosshair').style.display = 'none';
@@ -264,25 +336,43 @@ export function startFpsArena(mountId, state, onGameEnd) {
     document.getElementById('fps-down').style.display = 'inline-block';
     updateBossHud();
 
-    // Dev T-Rex 3D Modeli
     bossMesh = new THREE.Group();
-    const rexMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x450a0a, emissiveIntensity: 0.4, roughness: 0.5 });
-    const rexBody = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.8, 4.2), rexMat);
-    rexBody.position.y = 2.2;
-    const rexHead = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.8, 2.4), rexMat);
-    rexHead.position.set(0, 3.6, 2.2);
-    const rexTail = new THREE.Mesh(new THREE.ConeGeometry(1.1, 4.5, 7), rexMat);
+    const rexMat = new THREE.MeshStandardMaterial({
+      map: textures.scaleTex,
+      bumpMap: textures.scaleTex,
+      bumpScale: 0.12,
+      color: 0xb91c1c,
+      roughness: 0.55
+    });
+
+    const rexBody = new THREE.Mesh(new THREE.CapsuleGeometry(1.45, 2.8, 10, 14), rexMat);
+    rexBody.rotation.x = Math.PI / 2.3;
+    rexBody.position.y = 2.6;
+    rexBody.castShadow = true;
+
+    const rexHead = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.7, 2.5), rexMat);
+    rexHead.position.set(0, 4.1, 2.2);
+    rexHead.castShadow = true;
+
+    // Sırt Dikenleri
+    for (let s = 0; s < 5; s++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 5), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+      spike.position.set(0, 3.8 - s * 0.35, 0.8 - s * 0.9);
+      spike.rotation.x = -0.4;
+      bossMesh.add(spike);
+    }
+
+    const rexTail = new THREE.Mesh(new THREE.ConeGeometry(1.1, 5.2, 8), rexMat);
     rexTail.rotation.x = -Math.PI / 2;
     rexTail.position.set(0, 2.2, -3.8);
 
-    // Parlayan Sarı Gözler ve Beyaz Dişler
-    const bEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-    bEyeL.position.set(-0.96, 4.0, 2.5);
+    const bEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    bEyeL.position.set(-0.96, 4.4, 2.5);
     const bEyeR = bEyeL.clone();
-    bEyeR.position.set(0.96, 4.0, 2.5);
+    bEyeR.position.set(0.96, 4.4, 2.5);
 
     bossMesh.add(rexBody, rexHead, rexTail, bEyeL, bEyeR);
-    bossMesh.position.set(0, 0, -9);
+    bossMesh.position.set(0, 0, -10);
     scene.add(bossMesh);
   }
 
@@ -292,10 +382,8 @@ export function startFpsArena(mountId, state, onGameEnd) {
     document.getElementById('boss-hp-text').textContent = `${pct}%`;
   }
 
-  // Klavye & Dokunmatik Hareket Kontrolleri
   const keys = {};
   const touchMove = { left: false, right: false, up: false, down: false };
-
   window.addEventListener('keydown', (e) => { keys[e.code] = true; });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -311,7 +399,6 @@ export function startFpsArena(mountId, state, onGameEnd) {
   bindTouch('fps-up', 'up');
   bindTouch('fps-down', 'down');
 
-  // Fare ile Nişan Alma
   const mouseNdc = new THREE.Vector2(0, 0);
   renderer.domElement.addEventListener('pointermove', (e) => {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -324,7 +411,6 @@ export function startFpsArena(mountId, state, onGameEnd) {
     }
   });
 
-  // Saldırı: Mızrak & Taş Sapanı Fırlatma
   const raycaster = new THREE.Raycaster();
   function fireWeapon(e) {
     if (isGameOver) return;
@@ -336,29 +422,26 @@ export function startFpsArena(mountId, state, onGameEnd) {
     sound.playLaser();
 
     if (!isBossMode) {
-      // 1. Şahıs Modu: Sağ eldeki Mızrak veya Sol eldeki Taş Sapanı animasyonu
       if (shotToggle) {
-        spearGroup.position.z = -1.25;
-        setTimeout(() => { spearGroup.position.z = -0.75; }, 100);
+        spearGroup.position.z = -1.3;
+        setTimeout(() => { spearGroup.position.z = -0.8; }, 100);
       } else {
-        slingGroup.position.z = -1.05;
-        setTimeout(() => { slingGroup.position.z = -0.75; }, 100);
+        slingGroup.position.z = -1.1;
+        setTimeout(() => { slingGroup.position.z = -0.8; }, 100);
       }
 
-      // Görsel Mızrak / Taş Mermisi
       const projMesh = shotToggle
-        ? new THREE.Mesh(new THREE.ConeGeometry(0.08, 1.2, 6), new THREE.MeshBasicMaterial({ color: level > 1 ? 0xff4500 : 0xfef08a }))
+        ? new THREE.Mesh(new THREE.ConeGeometry(0.08, 1.3, 6), new THREE.MeshBasicMaterial({ color: level > 1 ? 0xff4500 : 0xfef08a }))
         : new THREE.Mesh(new THREE.DodecahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
       if (shotToggle) projMesh.rotation.x = -Math.PI / 2;
 
       projMesh.position.copy(camera.position);
       projMesh.position.y -= 0.2;
       const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
-      projMesh.userData = { vel: dir.multiplyScalar(0.95), life: 45, dmg: shotToggle ? 1 : 1.5 };
+      projMesh.userData = { vel: dir.multiplyScalar(1.0), life: 45 };
       scene.add(projMesh);
       projectiles.push(projMesh);
 
-      // Tam Merkez Nişangah (0, 0) İsabet Kontrolü
       raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
       const hits = raycaster.intersectObjects(dinosaurs, true);
       if (hits.length > 0) {
@@ -366,10 +449,10 @@ export function startFpsArena(mountId, state, onGameEnd) {
         while (hitDino.parent && !dinosaurs.includes(hitDino)) hitDino = hitDino.parent;
         if (dinosaurs.includes(hitDino)) {
           hitDino.userData.hp -= (isOverdrive ? 5 : 1);
-          spawnBurst(hits[0].point, 0xffd700, 6);
+          spawnBurst(hits[0].point, 0xffd700, 8);
           if (hitDino.userData.hp <= 0) {
             sound.playExplosion();
-            spawnBurst(hitDino.position, 0xef4444, 14);
+            spawnBurst(hitDino.position, 0xef4444, 16);
             scene.remove(hitDino);
             dinosaurs.splice(dinosaurs.indexOf(hitDino), 1);
             kills++;
@@ -380,7 +463,6 @@ export function startFpsArena(mountId, state, onGameEnd) {
         }
       }
     } else {
-      // BOSS FIGHT (Üstten Görünüm): Karakterden T-Rex'e doğru Mızrak / Taş Fırlat!
       const rect = renderer.domElement.getBoundingClientRect();
       if (e) {
         mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -396,13 +478,12 @@ export function startFpsArena(mountId, state, onGameEnd) {
       playerAvatar.rotation.y = Math.atan2(-aimDir.x, -aimDir.z);
 
       const projMesh = shotToggle
-        ? new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.4, 6), new THREE.MeshBasicMaterial({ color: 0xffd700 }))
-        : new THREE.Mesh(new THREE.DodecahedronGeometry(0.24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-      if (shotToggle) {
-        projMesh.rotation.x = -Math.PI / 2;
-      }
+        ? new THREE.Mesh(new THREE.ConeGeometry(0.15, 1.5, 6), new THREE.MeshBasicMaterial({ color: 0xffd700 }))
+        : new THREE.Mesh(new THREE.DodecahedronGeometry(0.25), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      if (shotToggle) projMesh.rotation.x = -Math.PI / 2;
+
       projMesh.position.copy(playerAvatar.position).add(new THREE.Vector3(0, 1.1, 0));
-      projMesh.userData = { vel: aimDir.multiplyScalar(0.55), life: 60, dmg: isOverdrive ? 3 : 1, isBossShot: true };
+      projMesh.userData = { vel: aimDir.multiplyScalar(0.6), life: 65, dmg: isOverdrive ? 3 : 1, isBossShot: true };
       scene.add(projMesh);
       projectiles.push(projMesh);
     }
@@ -410,24 +491,19 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   renderer.domElement.addEventListener('pointerdown', fireWeapon);
 
-  // Normal Dinozor Üretici
   const spawnInterval = setInterval(() => {
     if (!isGameOver && !isBossMode) spawnDinosaur();
   }, Math.max(700, 1450 / diff.speedMult));
 
-  // Boss Saldırı Zamanlayıcısı (T-Rex ateşli kaya fırlatır)
   const bossAttackInterval = setInterval(() => {
     if (isGameOver || !isBossMode || !bossMesh) return;
     sound.playExplosion();
     for (let k = -1; k <= 1; k++) {
-      const rock = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.65),
-        new THREE.MeshBasicMaterial({ color: 0xff4500 })
-      );
-      rock.position.copy(bossMesh.position).add(new THREE.Vector3(0, 1.2, 1.5));
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7), new THREE.MeshBasicMaterial({ color: 0xff4500 }));
+      rock.position.copy(bossMesh.position).add(new THREE.Vector3(0, 1.3, 1.6));
       const toPlayer = new THREE.Vector3().subVectors(playerAvatar.position, bossMesh.position).setY(0).normalize();
       toPlayer.x += k * 0.25;
-      rock.userData = { vel: toPlayer.normalize().multiplyScalar(0.18 * diff.speedMult), life: 120 };
+      rock.userData = { vel: toPlayer.normalize().multiplyScalar(0.19 * diff.speedMult), life: 130 };
       scene.add(rock);
       bossRocks.push(rock);
     }
@@ -440,45 +516,39 @@ export function startFpsArena(mountId, state, onGameEnd) {
   }
   updateHud();
 
-  let animId;
-  let tick = 0;
+  let animId, tick = 0;
 
   function animate() {
     if (isGameOver) return;
     animId = requestAnimationFrame(animate);
     tick += 0.06;
 
-    // Meşale alevleri titremesi
-    torchFlames.forEach((f, idx) => {
-      f.scale.y = 0.85 + Math.sin(tick * 3 + idx) * 0.25;
-    });
+    torchFlames.forEach((f, idx) => { f.scale.y = 0.85 + Math.sin(tick * 3 + idx) * 0.25; });
+    palmCrowns.forEach((c, idx) => { c.rotation.z = Math.sin(tick * 0.8 + idx) * 0.05; });
+    embers.position.y = Math.sin(tick * 0.5) * 0.4;
 
-    // Parçacık efektleri
     for (let i = shards.length - 1; i >= 0; i--) {
       shards[i].position.add(shards[i].userData.vel);
       shards[i].userData.life--;
       if (shards[i].userData.life <= 0) { scene.remove(shards[i]); shards.splice(i, 1); }
     }
 
-    // Mızrak ve Taş Mermileri
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
       p.position.add(p.userData.vel);
       p.userData.life--;
 
-      // Boss Fight sırasında T-Rex isabet kontrolü
-      if (p.userData.isBossShot && bossMesh && p.position.distanceTo(bossMesh.position.clone().setY(1.2)) < 2.6) {
+      if (p.userData.isBossShot && bossMesh && p.position.distanceTo(bossMesh.position.clone().setY(1.2)) < 2.8) {
         bossHp -= p.userData.dmg;
         sound.playHit(4);
-        spawnBurst(p.position, 0xffd700, 10);
+        spawnBurst(p.position, 0xffd700, 12);
         scene.remove(p);
         projectiles.splice(i, 1);
         updateBossHud();
 
         if (bossHp <= 0) {
-          // T-REX YENİLDİ! Sonraki Seviyeye Geç
           sound.playWin();
-          spawnBurst(bossMesh.position, 0xff4500, 30);
+          spawnBurst(bossMesh.position, 0xff4500, 35);
           scene.remove(bossMesh);
           bossMesh = null;
           bossRocks.forEach(r => scene.remove(r));
@@ -502,102 +572,83 @@ export function startFpsArena(mountId, state, onGameEnd) {
         continue;
       }
 
-      if (p.userData.life <= 0) {
-        scene.remove(p);
-        projectiles.splice(i, 1);
-      }
+      if (p.userData.life <= 0) { scene.remove(p); projectiles.splice(i, 1); }
     }
 
     if (!isBossMode) {
-      // --- NORMAL SEVİYE (1. ŞAHIS KAMERA + SAĞA-SOLA KAÇINMA) ---
       let moveX = 0;
-      if (keys['KeyA'] || keys['ArrowLeft'] || touchMove.left) moveX -= 0.14;
-      if (keys['KeyD'] || keys['ArrowRight'] || touchMove.right) moveX += 0.14;
+      if (keys['KeyA'] || keys['ArrowLeft'] || touchMove.left) moveX -= 0.16;
+      if (keys['KeyD'] || keys['ArrowRight'] || touchMove.right) moveX += 0.16;
 
-      camera.position.x = THREE.MathUtils.clamp(camera.position.x + moveX, -8.5, 8.5);
-      camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.7 + Math.sin(tick * 2) * 0.03, 0.15);
-      camera.position.z = THREE.MathUtils.lerp(camera.position.z, 7, 0.1);
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x + moveX, -9.5, 9.5);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.75 + Math.sin(tick * 2) * 0.03, 0.15);
+      camera.position.z = THREE.MathUtils.lerp(camera.position.z, 8, 0.1);
 
-      // Dinozorların yaklaşması
       for (let i = dinosaurs.length - 1; i >= 0; i--) {
         const d = dinosaurs[i];
         d.position.z += d.userData.speed;
-        d.position.y = Math.abs(Math.sin(tick * 2.5 + i)) * 0.25;
+        d.userData.legL.rotation.x = Math.sin(tick * 4 + i) * 0.6;
+        d.userData.legR.rotation.x = -Math.sin(tick * 4 + i) * 0.6;
 
-        // Oyuncuya çarpma kontrolü (Sağa sola kaçtıysan çarpmaz!)
-        if (d.position.z >= 6.2 && Math.abs(d.position.x - camera.position.x) < 1.35) {
+        if (d.position.z >= 7.0 && Math.abs(d.position.x - camera.position.x) < 1.4) {
           sound.playExplosion();
-          spawnBurst(d.position, 0xff0000, 12);
+          spawnBurst(d.position, 0xff0000, 14);
           scene.remove(d);
           dinosaurs.splice(i, 1);
 
-          if (hasShield) {
-            hasShield = false;
-            updateHud();
-          } else {
+          if (hasShield) { hasShield = false; updateHud(); }
+          else {
             hp--;
             updateHud();
             if (hp <= 0) { endFpsGame(); return; }
           }
           continue;
         }
-
-        if (d.position.z > 9) {
-          scene.remove(d);
-          dinosaurs.splice(i, 1);
-        }
+        if (d.position.z > 10) { scene.remove(d); dinosaurs.splice(i, 1); }
       }
     } else {
-      // --- T-REX BOSS FIGHT (ÜSTTEN GÖRÜNÜM + TÜM EKSENLERDE HAREKET) ---
-      camera.position.lerp(new THREE.Vector3(0, 18.5, 11.5), 0.08);
+      camera.position.lerp(new THREE.Vector3(0, 20, 13), 0.08);
       camera.lookAt(0, 0, -1);
 
-      // Karakterin Tüm Eksenlerde (W/A/S/D) Hareketi
       let vx = 0, vz = 0;
-      if (keys['KeyA'] || keys['ArrowLeft'] || touchMove.left) vx -= 0.16;
-      if (keys['KeyD'] || keys['ArrowRight'] || touchMove.right) vx += 0.16;
-      if (keys['KeyW'] || keys['ArrowUp'] || touchMove.up) vz -= 0.16;
-      if (keys['KeyS'] || keys['ArrowDown'] || touchMove.down) vz += 0.16;
+      if (keys['KeyA'] || keys['ArrowLeft'] || touchMove.left) vx -= 0.17;
+      if (keys['KeyD'] || keys['ArrowRight'] || touchMove.right) vx += 0.17;
+      if (keys['KeyW'] || keys['ArrowUp'] || touchMove.up) vz -= 0.17;
+      if (keys['KeyS'] || keys['ArrowDown'] || touchMove.down) vz += 0.17;
 
-      playerAvatar.position.x = THREE.MathUtils.clamp(playerAvatar.position.x + vx, -9.5, 9.5);
-      playerAvatar.position.z = THREE.MathUtils.clamp(playerAvatar.position.z + vz, -11, 9.5);
+      playerAvatar.position.x = THREE.MathUtils.clamp(playerAvatar.position.x + vx, -10.5, 10.5);
+      playerAvatar.position.z = THREE.MathUtils.clamp(playerAvatar.position.z + vz, -12, 10.5);
 
       if (vx !== 0 || vz !== 0) {
-        playerAvatar.userData.leftLeg.rotation.x = Math.sin(tick * 3) * 0.7;
-        playerAvatar.userData.rightLeg.rotation.x = -Math.sin(tick * 3) * 0.7;
+        playerAvatar.userData.leftLeg.rotation.x = Math.sin(tick * 3.5) * 0.7;
+        playerAvatar.userData.rightLeg.rotation.x = -Math.sin(tick * 3.5) * 0.7;
       }
 
-      // Dev T-Rex'in Oyuncuyu Takip Etmesi
       if (bossMesh) {
         const chaseDir = new THREE.Vector3().subVectors(playerAvatar.position, bossMesh.position).setY(0).normalize();
-        bossMesh.position.add(chaseDir.multiplyScalar(0.045 * diff.speedMult));
+        bossMesh.position.add(chaseDir.multiplyScalar(0.048 * diff.speedMult));
         bossMesh.rotation.y = Math.atan2(chaseDir.x, chaseDir.z);
         bossMesh.position.y = Math.abs(Math.sin(tick * 1.8)) * 0.35;
 
-        // T-Rex gövde teması
-        if (bossMesh.position.distanceTo(playerAvatar.position) < 2.2) {
-          bossMesh.position.sub(chaseDir.multiplyScalar(25));
+        if (bossMesh.position.distanceTo(playerAvatar.position) < 2.3) {
+          bossMesh.position.sub(chaseDir.multiplyScalar(28));
           takeBossDamage();
         }
       }
 
-      // T-Rex Ateş Kayaları Hareketi
       for (let i = bossRocks.length - 1; i >= 0; i--) {
         const r = bossRocks[i];
         r.position.add(r.userData.vel);
         r.rotation.x += 0.1;
         r.userData.life--;
 
-        if (r.position.distanceTo(playerAvatar.position.clone().setY(1.0)) < 1.1) {
+        if (r.position.distanceTo(playerAvatar.position.clone().setY(1.0)) < 1.15) {
           scene.remove(r);
           bossRocks.splice(i, 1);
           takeBossDamage();
           continue;
         }
-        if (r.userData.life <= 0) {
-          scene.remove(r);
-          bossRocks.splice(i, 1);
-        }
+        if (r.userData.life <= 0) { scene.remove(r); bossRocks.splice(i, 1); }
       }
     }
 
@@ -606,11 +657,9 @@ export function startFpsArena(mountId, state, onGameEnd) {
 
   function takeBossDamage() {
     sound.playExplosion();
-    spawnBurst(playerAvatar.position, 0xff0000, 12);
-    if (hasShield) {
-      hasShield = false;
-      updateHud();
-    } else {
+    spawnBurst(playerAvatar.position, 0xff0000, 14);
+    if (hasShield) { hasShield = false; updateHud(); }
+    else {
       hp--;
       updateHud();
       if (hp <= 0) endFpsGame();
@@ -628,7 +677,7 @@ export function startFpsArena(mountId, state, onGameEnd) {
     if (hasDoubleGold) earnedGold *= 2;
 
     const endBox = document.createElement('div');
-    endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.92); border:2px solid #ffd700; padding:25px 40px; border-radius:14px; text-align:center; color:#ffd700; font-size:20px; font-weight:bold; z-index:20;';
+    endBox.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.92); border:2px solid #ffd700; padding:28px 46px; border-radius:14px; text-align:center; color:#ffd700; font-size:22px; font-weight:bold; z-index:20;';
     endBox.innerHTML = `🦖 ANTİK AV TAMAMLANDI!<br/><br/>Ulaşılan Seviye: ${level}<br/>Skor: ${score}<br/>Kazanılan Altın: +${earnedGold} 🪙`;
     mount.appendChild(endBox);
 
