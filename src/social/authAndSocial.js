@@ -53,61 +53,76 @@ export async function registerUser({ nickname, email, password, birthDate }) {
     unlocked_chars: ['akira']
   };
 
-  if (supabase) {
-    const { data: existing } = await supabase
-      .from('players')
-      .select('nickname, email')
-      .or(`nickname.eq.${cleanNick},email.eq.${cleanEmail}`);
-
-    if (existing && existing.length > 0) {
-      return { ok: false, msg: 'Bu Nickname veya E-posta adresi zaten kayıtlı!' };
-    }
-
-    const { data, error } = await supabase.from('players').insert([newProfile]).select().single();
-    if (!error && data) {
-      localStorage.setItem('animeverse_active_user', JSON.stringify(data));
-      return { ok: true, user: data };
-    }
+  if (!supabase) {
+    return { ok: false, msg: '⚠️ Bulut veritabanı bağlantısı kurulamadı.' };
   }
 
-  const localUsers = JSON.parse(localStorage.getItem('animeverse_local_users') || '[]');
-  if (localUsers.some(u => u.nickname.toLowerCase() === cleanNick.toLowerCase() || u.email === cleanEmail)) {
-    return { ok: false, msg: 'Bu Nickname veya E-posta zaten kullanılıyor!' };
+  const { data: nickCheck } = await supabase.from('players').select('id').eq('nickname', cleanNick).maybeSingle();
+  if (nickCheck) return { ok: false, msg: 'Bu Nickname zaten alınmış!' };
+
+  const { data: mailCheck } = await supabase.from('players').select('id').eq('email', cleanEmail).maybeSingle();
+  if (mailCheck) return { ok: false, msg: 'Bu E-posta adresi zaten kayıtlı!' };
+
+  const { data, error } = await supabase.from('players').insert([newProfile]).select().single();
+  if (error) {
+    return { ok: false, msg: `⚠️ Kayıt hatası: ${error.message}` };
   }
-  localUsers.push(newProfile);
-  localStorage.setItem('animeverse_local_users', JSON.stringify(localUsers));
-  localStorage.setItem('animeverse_active_user', JSON.stringify(newProfile));
-  return { ok: true, user: newProfile };
+
+  localStorage.setItem('animeverse_active_user', JSON.stringify(data));
+  return { ok: true, user: data };
 }
 
 export async function loginUser(loginId, password) {
   const idClean = loginId.trim();
+  if (!idClean || !password) return { ok: false, msg: 'Lütfen kullanıcı adı ve şifrenizi girin.' };
   const password_hash = await hashPassword(password);
 
-  if (supabase) {
-    const { data, error } = await supabase
+  if (!supabase) {
+    return { ok: false, msg: '⚠️ Bulut veritabanı bağlantısı kurulamadı.' };
+  }
+
+  // Önce Nickname ile bulutta ara, bulunamazsa E-posta ile ara
+  let { data, error } = await supabase
+    .from('players')
+    .select('*')
+    .eq('nickname', idClean)
+    .eq('password_hash', password_hash)
+    .maybeSingle();
+
+  if (!data && !error) {
+    const mailRes = await supabase
       .from('players')
       .select('*')
-      .or(`nickname.eq.${idClean},email.eq.${idClean.toLowerCase()}`)
+      .eq('email', idClean.toLowerCase())
       .eq('password_hash', password_hash)
-      .single();
-
-    if (!error && data) {
-      localStorage.setItem('animeverse_active_user', JSON.stringify(data));
-      return { ok: true, user: data };
-    }
+      .maybeSingle();
+    data = mailRes.data;
+    error = mailRes.error;
   }
 
+  if (error) {
+    return { ok: false, msg: `⚠️ Sunucu hatası: ${error.message}` };
+  }
+
+  if (data) {
+    localStorage.setItem('animeverse_active_user', JSON.stringify(data));
+    return { ok: true, user: data };
+  }
+
+  // Eğer hesap bağlantı kurulmadan önce eski bilgisayarda yerel kaldıysa otomatik buluta taşı
   const localUsers = JSON.parse(localStorage.getItem('animeverse_local_users') || '[]');
-  const found = localUsers.find(
+  const localFound = localUsers.find(
     u => (u.nickname.toLowerCase() === idClean.toLowerCase() || u.email === idClean.toLowerCase()) && u.password_hash === password_hash
   );
-  if (found) {
-    localStorage.setItem('animeverse_active_user', JSON.stringify(found));
-    return { ok: true, user: found };
+
+  if (localFound) {
+    const { data: migrated } = await supabase.from('players').insert([localFound]).select().single();
+    const finalUser = migrated || localFound;
+    localStorage.setItem('animeverse_active_user', JSON.stringify(finalUser));
+    return { ok: true, user: finalUser };
   }
 
-  return { ok: false, msg: 'Kullanıcı adı/e-posta veya şifre hatalı!' };
+  return { ok: false, msg: 'Kullanıcı bulunamadı veya şifre hatalı! (Eski hesap bağlantı öncesi açıldıysa yeni kayıt oluşturun.)' };
 }
 
 export async function syncPlayerProgress(user, state) {
@@ -152,18 +167,15 @@ export async function createFriendGroup(groupName, ownerNickname) {
   if (supabase) {
     const { data, error } = await supabase.from('friend_groups').insert([groupObj]).select().single();
     if (!error && data) return { ok: true, group: data };
+    if (error) return { ok: false, msg: `Grup oluşturulamadı: ${error.message}` };
   }
-
-  const localGroups = JSON.parse(localStorage.getItem('animeverse_groups') || '[]');
-  localGroups.push(groupObj);
-  localStorage.setItem('animeverse_groups', JSON.stringify(localGroups));
-  return { ok: true, group: groupObj };
+  return { ok: false, msg: 'Sunucu bağlantısı yok.' };
 }
 
 export async function joinFriendGroup(inviteCode, nickname) {
   const code = inviteCode.trim().toUpperCase();
   if (supabase) {
-    const { data: grp } = await supabase.from('friend_groups').select('*').eq('invite_code', code).single();
+    const { data: grp } = await supabase.from('friend_groups').select('*').eq('invite_code', code).maybeSingle();
     if (grp) {
       const members = Array.isArray(grp.members) ? grp.members : [];
       if (!members.includes(nickname)) {
@@ -173,14 +185,6 @@ export async function joinFriendGroup(inviteCode, nickname) {
       return { ok: true, group: { ...grp, members } };
     }
   }
-
-  const localGroups = JSON.parse(localStorage.getItem('animeverse_groups') || '[]');
-  const found = localGroups.find(g => g.invite_code === code);
-  if (found) {
-    if (!found.members.includes(nickname)) found.members.push(nickname);
-    localStorage.setItem('animeverse_groups', JSON.stringify(localGroups));
-    return { ok: true, group: found };
-  }
   return { ok: false, msg: 'Geçersiz grup davet kodu!' };
 }
 
@@ -189,35 +193,24 @@ export async function fetchUserGroups(nickname) {
     const { data } = await supabase.from('friend_groups').select('*');
     if (data) return data.filter(g => Array.isArray(g.members) && g.members.includes(nickname));
   }
-  const localGroups = JSON.parse(localStorage.getItem('animeverse_groups') || '[]');
-  return localGroups.filter(g => g.members.includes(nickname));
+  return [];
 }
 
-// DÜZELTİLMİŞ CANLI SOHBET FONKSİYONLARI
 export async function sendChatMessage(channel, senderNickname, text) {
   const clean = text.trim();
   if (!clean) return { ok: false, msg: 'Boş mesaj gönderilemez.' };
-
-  if (!supabase) {
-    return { ok: false, msg: '⚠️ Sunucu bağlantısı (.env Supabase URL/Key) eksik! Mesaj karşıya iletilemez.' };
-  }
+  if (!supabase) return { ok: false, msg: '⚠️ Sunucu bağlantısı eksik!' };
 
   const { error } = await supabase
     .from('chat_messages')
     .insert([{ channel, sender_nickname: senderNickname, message: clean }]);
 
-  if (error) {
-    console.error('Chat insert error:', error);
-    return { ok: false, msg: `⚠️ Mesaj iletilemedi: ${error.message}` };
-  }
-
+  if (error) return { ok: false, msg: `⚠️ Mesaj iletilemedi: ${error.message}` };
   return { ok: true };
 }
 
 export async function fetchChatMessages(channel) {
-  if (!supabase) {
-    return [{ sender_nickname: 'Sistem', message: '⚠️ Online sohbet için Supabase bağlantısı bekleniyor.' }];
-  }
+  if (!supabase) return [{ sender_nickname: 'Sistem', message: '⚠️ Online sohbet için Supabase bağlantısı bekleniyor.' }];
 
   const { data, error } = await supabase
     .from('chat_messages')
@@ -226,9 +219,6 @@ export async function fetchChatMessages(channel) {
     .order('created_at', { ascending: false })
     .limit(30);
 
-  if (error) {
-    return [{ sender_nickname: 'Sistem', message: `⚠️ Sohbet yüklenemedi: ${error.message}` }];
-  }
-
+  if (error) return [{ sender_nickname: 'Sistem', message: `⚠️ Sohbet yüklenemedi: ${error.message}` }];
   return (data || []).reverse();
 }
