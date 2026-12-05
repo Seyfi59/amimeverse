@@ -342,42 +342,68 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       <div style="font-size:28px; color:#ffffff; text-shadow:0 0 8px #000;">+</div>
     </div>
 
-    <!-- KARAKTER GİYDİRME & GÖRÜNÜM ÖZELLEŞTİRME MENÜSÜ -->
-    <div id="rb-wardrobe-modal" style="display:none; pointer-events:auto; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:92%; max-width:480px; background:rgba(12,15,26,0.97); border:2px solid #e879f9; border-radius:16px; padding:16px; z-index:36; box-shadow:0 0 40px rgba(0,0,0,0.95);">
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.15); padding-bottom:8px; margin-bottom:12px;">
-        <strong style="color:#f0abfc; font-size:1rem;">👕 Karakter Giydirme & Görünüm Özelleştirme</strong>
-        <button id="rb-close-wardrobe" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 10px; font-weight:bold; cursor:pointer;">✖</button>
+    <!-- SAĞ YAN PANEL: CANLI KARAKTER ÖNİZLEMELİ GİYDİRME & ANATOMİ ÖZELLEŞTİRME MENÜSÜ -->
+    <div id="rb-wardrobe-modal" style="display:none; pointer-events:auto; position:absolute; top:56px; right:12px; width:340px; max-width:90vw; max-height:calc(100% - 140px); overflow-y:auto; background:rgba(10,14,24,0.88); backdrop-filter:blur(8px); border:2px solid #e879f9; border-radius:14px; padding:12px; z-index:50; box-shadow:0 8px 32px rgba(0,0,0,0.85); touch-action:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.15); padding-bottom:6px; margin-bottom:10px;">
+        <strong style="color:#f0abfc; font-size:0.9rem;">👕 Görünüm & Anatomi Stüdyosu</strong>
+        <button type="button" id="rb-close-wardrobe" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 9px; font-weight:bold; cursor:pointer;">✖</button>
       </div>
-      <div style="display:flex; flex-direction:column; gap:10px; font-size:0.82rem;">
+      <div style="display:flex; flex-direction:column; gap:9px; font-size:0.78rem;">
         <div>
-          <label style="color:#00f3ff; font-weight:bold;">💇 Saç Rengi Seç:</label>
-          <div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap;" id="wd-hair-list">
-            <button data-hair="0xdc2626" style="padding:6px 10px; border-radius:8px; background:#dc2626; color:#fff; border:2px solid #fff; font-weight:bold; cursor:pointer;">🔥 Kızıl</button>
-            <button data-hair="0x0284c7" style="padding:6px 10px; border-radius:8px; background:#0284c7; color:#fff; border:1px solid #fff; font-weight:bold; cursor:pointer;">❄️ Buz Mavi</button>
-            <button data-hair="0xc026d3" style="padding:6px 10px; border-radius:8px; background:#c026d3; color:#fff; border:1px solid #fff; font-weight:bold; cursor:pointer;">🌌 Galaksi</button>
-            <button data-hair="0xfacc15" style="padding:6px 10px; border-radius:8px; background:#ca8a04; color:#fff; border:1px solid #fff; font-weight:bold; cursor:pointer;">⚡ Altın Sarı</button>
-            <button data-hair="0x16a34a" style="padding:6px 10px; border-radius:8px; background:#16a34a; color:#fff; border:1px solid #fff; font-weight:bold; cursor:pointer;">🌿 Zümrüt</button>
+          <label style="color:#ffd700; font-weight:bold;">🧬 Vücut Yapısı:</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:4px;">
+            <button type="button" data-body="human" style="padding:6px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #38bdf8; font-weight:bold; cursor:pointer;">🧑 Normal İnsan</button>
+            <button type="button" data-body="skeleton" style="padding:6px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #e2e8f0; font-weight:bold; cursor:pointer;">💀 İskelet</button>
+            <button type="button" data-body="ghost" style="padding:6px; border-radius:7px; background:#1e293b; color:#38bdf8; border:1px solid #00f3ff; font-weight:bold; cursor:pointer;">👻 Hayalet</button>
+            <button type="button" data-body="zombie" style="padding:6px; border-radius:7px; background:#1e293b; color:#86efac; border:1px solid #22c55e; font-weight:bold; cursor:pointer;">🧟 Zombi</button>
           </div>
         </div>
+
         <div>
-          <label style="color:#00f3ff; font-weight:bold;">🛡️ Kıyafet & Zırh Giydir:</label>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:5px;" id="wd-outfit-list">
-            ${OUTFITS.map(o => `<button data-wd-outfit="${o.id}" style="padding:7px; border-radius:8px; border:1px solid #00f3ff; background:#1e293b; color:#fff; font-weight:bold; cursor:pointer; text-align:left;">${o.name}</button>`).join('')}
+          <label style="color:#ffd700; font-weight:bold;">🎭 Kafa Şekli:</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px; margin-top:4px;">
+            <button type="button" data-head="standard" style="padding:6px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #94a3b8; font-weight:bold; cursor:pointer;">🙂 Normal</button>
+            <button type="button" data-head="triangle" style="padding:6px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #94a3b8; font-weight:bold; cursor:pointer;">🔺 Üçgen</button>
+            <button type="button" data-head="horse" style="padding:6px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #94a3b8; font-weight:bold; cursor:pointer;">🐴 At Kafası</button>
+            <button type="button" data-head="donkey" style="padding:6px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #94a3b8; font-weight:bold; cursor:pointer;">🫏 Eşek Kafası</button>
+            <button type="button" data-head="skull" style="padding:6px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #94a3b8; font-weight:bold; cursor:pointer;">💀 Kurukafa</button>
+            <button type="button" data-head="pumpkin" style="padding:6px; border-radius:7px; background:#1e293b; color:#fb923c; border:1px solid #f97316; font-weight:bold; cursor:pointer;">🎃 Balkabağı</button>
           </div>
         </div>
+
+        <div>
+          <label style="color:#00f3ff; font-weight:bold;">💇 Saç Şekli:</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px; margin-top:4px;">
+            <button type="button" data-hstyle="spiky" style="padding:5px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #00f3ff; cursor:pointer;">⚡ Dikenli</button>
+            <button type="button" data-hstyle="long" style="padding:5px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #00f3ff; cursor:pointer;">🌊 Uzun</button>
+            <button type="button" data-hstyle="bun" style="padding:5px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #00f3ff; cursor:pointer;">⚔️ Topuz</button>
+            <button type="button" data-hstyle="cyber" style="padding:5px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #00f3ff; cursor:pointer;">🤖 Siber</button>
+            <button type="button" data-hstyle="none" style="padding:5px; border-radius:7px; background:#1e293b; color:#fff; border:1px solid #00f3ff; cursor:pointer;">🚫 Saçsız</button>
+          </div>
+        </div>
+
+        <div>
+          <label style="color:#00f3ff; font-weight:bold;">🎨 Saç Rengi:</label>
+          <div style="display:flex; gap:5px; margin-top:4px; flex-wrap:wrap;">
+            <button type="button" data-hair="0xdc2626" style="padding:5px 8px; border-radius:7px; background:#dc2626; color:#fff; border:1px solid #fff; cursor:pointer;">Kızıl</button>
+            <button type="button" data-hair="0x0284c7" style="padding:5px 8px; border-radius:7px; background:#0284c7; color:#fff; border:1px solid #fff; cursor:pointer;">Mavi</button>
+            <button type="button" data-hair="0xc026d3" style="padding:5px 8px; border-radius:7px; background:#c026d3; color:#fff; border:1px solid #fff; cursor:pointer;">Mor</button>
+            <button type="button" data-hair="0xfacc15" style="padding:5px 8px; border-radius:7px; background:#ca8a04; color:#fff; border:1px solid #fff; cursor:pointer;">Altın</button>
+            <button type="button" data-hair="0x16a34a" style="padding:5px 8px; border-radius:7px; background:#16a34a; color:#fff; border:1px solid #fff; cursor:pointer;">Yeşil</button>
+          </div>
+        </div>
+
+        <div>
+          <label style="color:#00f3ff; font-weight:bold;">🛡️ Zırh / Kıyafet:</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:4px;">
+            ${OUTFITS.map(o => `<button type="button" data-wd-outfit="${o.id}" style="padding:6px; border-radius:7px; border:1px solid #00f3ff; background:#1e293b; color:#fff; font-weight:bold; cursor:pointer; text-align:left; font-size:0.74rem;">${o.name}</button>`).join('')}
+          </div>
+        </div>
+
         <div>
           <label style="color:#00f3ff; font-weight:bold;">⚔️ Silah Kuşan:</label>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:5px;" id="wd-weapon-list">
-            ${WEAPONS.map(w => `<button data-wd-weapon="${w.id}" style="padding:7px; border-radius:8px; border:1px solid #f43f5e; background:#1e293b; color:#fff; font-weight:bold; cursor:pointer; text-align:left;">${w.name}</button>`).join('')}
-          </div>
-        </div>
-        <div>
-          <label style="color:#00f3ff; font-weight:bold;">🦸 Pelerin Rengi:</label>
-          <div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap;" id="wd-cape-list">
-            <button data-cape="0x38bdf8" style="padding:6px 10px; border-radius:8px; background:#0284c7; color:#fff; border:1px solid #fff; cursor:pointer;">Gökyüzü</button>
-            <button data-cape="0xfacc15" style="padding:6px 10px; border-radius:8px; background:#ca8a04; color:#fff; border:1px solid #fff; cursor:pointer;">Kraliyet Altını</button>
-            <button data-cape="0xef4444" style="padding:6px 10px; border-radius:8px; background:#dc2626; color:#fff; border:1px solid #fff; cursor:pointer;">Kızıl Ejder</button>
-            <button data-cape="0x1e293b" style="padding:6px 10px; border-radius:8px; background:#0f172a; color:#fff; border:1px solid #fff; cursor:pointer;">Gölge Siyahı</button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:4px;">
+            ${WEAPONS.map(w => `<button type="button" data-wd-weapon="${w.id}" style="padding:6px; border-radius:7px; border:1px solid #f43f5e; background:#1e293b; color:#fff; font-weight:bold; cursor:pointer; text-align:left; font-size:0.74rem;">${w.name}</button>`).join('')}
           </div>
         </div>
       </div>
@@ -652,7 +678,8 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   let camPitch = -0.18;
   let zoomDistance = 5.2; // Karakterin hareketlerini ve silah/kazma savurmasını görmek için 3. şahıs başlar (tekerlekle 1. şahsa geçer)
 
-  const customLook = { hairColor: null, capeColor: null };
+  const customLook = { hairColor: null, capeColor: null, bodyType: 'human', headShape: 'standard', hairStyle: 'spiky' };
+  let isWardrobeOpen = false;
   let localHero = create3DAnimeCharacter(state.selectedChar, hasOverdrive, state.equippedOutfit, state.equippedWeapon, customLook);
   localHero.traverse(o => { o.frustumCulled = false; });
   scene.add(localHero);
@@ -729,22 +756,43 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     updateCameraModeBtn();
   }, { passive: false });
 
-  // Görünüm & Giydirme Menüsü Olayları
+  // Görünüm & Giydirme Menüsü Olayları (Canlı Yan Önizleme + Dokunmatik/Fare Korumalı)
   const wardrobeModal = document.getElementById('rb-wardrobe-modal');
-  document.getElementById('rb-open-wardrobe').onclick = (e) => { e.stopPropagation(); wardrobeModal.style.display = 'block'; };
-  document.getElementById('rb-close-wardrobe').onclick = () => { wardrobeModal.style.display = 'none'; };
+  wardrobeModal.addEventListener('mousedown', (e) => e.stopPropagation());
+  wardrobeModal.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
 
-  wardrobeModal.querySelectorAll('[data-hair]').forEach(btn => {
-    btn.onclick = () => { customLook.hairColor = parseInt(btn.dataset.hair, 16); sound.playCoin(); rebuildLocalHero(); };
+  document.getElementById('rb-open-wardrobe').onclick = (e) => {
+    e.stopPropagation();
+    isWardrobeOpen = !isWardrobeOpen;
+    wardrobeModal.style.display = isWardrobeOpen ? 'block' : 'none';
+    if (isWardrobeOpen && zoomDistance < 3.5) {
+      zoomDistance = 4.2;
+      updateCameraModeBtn();
+    }
+  };
+  document.getElementById('rb-close-wardrobe').onclick = (e) => {
+    e.stopPropagation();
+    isWardrobeOpen = false;
+    wardrobeModal.style.display = 'none';
+  };
+
+  wardrobeModal.querySelectorAll('[data-body]').forEach(btn => {
+    btn.onclick = (e) => { e.stopPropagation(); customLook.bodyType = btn.dataset.body; sound.playCoin(); rebuildLocalHero(); };
   });
-  wardrobeModal.querySelectorAll('[data-cape]').forEach(btn => {
-    btn.onclick = () => { customLook.capeColor = parseInt(btn.dataset.cape, 16); sound.playCoin(); rebuildLocalHero(); };
+  wardrobeModal.querySelectorAll('[data-head]').forEach(btn => {
+    btn.onclick = (e) => { e.stopPropagation(); customLook.headShape = btn.dataset.head; sound.playCoin(); rebuildLocalHero(); };
+  });
+  wardrobeModal.querySelectorAll('[data-hstyle]').forEach(btn => {
+    btn.onclick = (e) => { e.stopPropagation(); customLook.hairStyle = btn.dataset.hstyle; sound.playCoin(); rebuildLocalHero(); };
+  });
+  wardrobeModal.querySelectorAll('[data-hair]').forEach(btn => {
+    btn.onclick = (e) => { e.stopPropagation(); customLook.hairColor = parseInt(btn.dataset.hair, 16); sound.playCoin(); rebuildLocalHero(); };
   });
   wardrobeModal.querySelectorAll('[data-wd-outfit]').forEach(btn => {
-    btn.onclick = () => { state.equippedOutfit = btn.dataset.wdOutfit; sound.playHit(2); rebuildLocalHero(); };
+    btn.onclick = (e) => { e.stopPropagation(); state.equippedOutfit = btn.dataset.wdOutfit; sound.playHit(2); rebuildLocalHero(); };
   });
   wardrobeModal.querySelectorAll('[data-wd-weapon]').forEach(btn => {
-    btn.onclick = () => { state.equippedWeapon = btn.dataset.wdWeapon; sound.playLaser(); rebuildLocalHero(); };
+    btn.onclick = (e) => { e.stopPropagation(); state.equippedWeapon = btn.dataset.wdWeapon; sound.playLaser(); rebuildLocalHero(); };
   });
 
   // Envanter & Crafting
@@ -1389,11 +1437,20 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     } else {
       localHero.visible = true;
       handGroup.visible = false;
-      const offsetX = Math.sin(camYaw) * zoomDistance * Math.cos(camPitch * 0.6);
-      const offsetZ = Math.cos(camYaw) * zoomDistance * Math.cos(camPitch * 0.6);
-      const offsetY = 1.8 + Math.sin(-camPitch) * zoomDistance * 0.7;
-      camera.position.set(playerPos.x + offsetX, playerPos.y + Math.max(1.2, offsetY), playerPos.z + offsetZ);
-      camera.lookAt(playerPos.x, playerPos.y + 1.35, playerPos.z);
+      if (isWardrobeOpen) {
+        // Menü sağda açıkken karakteri ön cepheden sol-orta alanda net göster
+        localHero.rotation.y = camYaw + Math.PI;
+        const frontX = playerPos.x + Math.sin(camYaw) * 3.8 + Math.cos(camYaw) * 0.95;
+        const frontZ = playerPos.z + Math.cos(camYaw) * 3.8 - Math.sin(camYaw) * 0.95;
+        camera.position.set(frontX, playerPos.y + 1.55, frontZ);
+        camera.lookAt(playerPos.x + Math.cos(camYaw) * 0.95, playerPos.y + 1.25, playerPos.z - Math.sin(camYaw) * 0.95);
+      } else {
+        const offsetX = Math.sin(camYaw) * zoomDistance * Math.cos(camPitch * 0.6);
+        const offsetZ = Math.cos(camYaw) * zoomDistance * Math.cos(camPitch * 0.6);
+        const offsetY = 1.8 + Math.sin(-camPitch) * zoomDistance * 0.7;
+        camera.position.set(playerPos.x + offsetX, playerPos.y + Math.max(1.2, offsetY), playerPos.z + offsetZ);
+        camera.lookAt(playerPos.x, playerPos.y + 1.35, playerPos.z);
+      }
     }
 
     // Multiplayer Senkronizasyon
@@ -1512,3 +1569,4 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     renderer.dispose();
   };
 }
+
