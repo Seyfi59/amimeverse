@@ -5,7 +5,6 @@ import { isPS4 } from '../utils/ps4Compat.js';
 import { create3DAnimeCharacter } from '../characters/anime3DBuilder.js';
 import { supabase } from '../supabaseClient.js';
 
-// Prosedürel Piksel Blok Dokuları
 function makeVoxelTex(baseHex, detailHex, pattern = 'noise') {
   const c = document.createElement('canvas');
   c.width = 64;
@@ -62,60 +61,6 @@ const BLOCK_DEFS = {
   water:     { id: 'water',     name: '💧 Su',        tex: () => makeVoxelTex('#0284c7', '#38bdf8', 'water'), solid: false, transparent: true }
 };
 
-// 3x3 Sürükle-Bırak Crafting Tarifleri (Malzeme Sayısı + Desen Eşleşmesi)
-const CRAFT_RECIPES = [
-  {
-    id: 'plank', name: '🪵 4x İşlenmiş Kalas', icon: '🪵', outType: 'block', outKey: 'plank', count: 4,
-    hint: 'Herhangi bir yere 1 Odun koy',
-    match: (grid) => countItems(grid).wood === 1 && totalNonEmpty(grid) === 1
-  },
-  {
-    id: 'brick', name: '🧱 4x Kızıl Tuğla', icon: '🧱', outType: 'block', outKey: 'brick', count: 4,
-    hint: '2 Taş + 1 Toprak yerleştir',
-    match: (grid) => countItems(grid).stone === 2 && countItems(grid).dirt === 1 && totalNonEmpty(grid) === 3
-  },
-  {
-    id: 'glass', name: '🪟 4x Cam Bloğu', icon: '🪟', outType: 'block', outKey: 'glass', count: 4,
-    hint: '2 Kumtaşı + 1 Lavtaşı yerleştir',
-    match: (grid) => countItems(grid).sandstone === 2 && countItems(grid).lavastone === 1 && totalNonEmpty(grid) === 3
-  },
-  {
-    id: 'pickaxe', name: '⛏️ Elmas Kazma (Hızlı Kazı +2 Güç)', icon: '⛏️', outType: 'tool', outKey: 'pickaxe', count: 1,
-    hint: 'Üst sıraya 3 Elmas (veya Taş), orta sütuna 2 Odun',
-    match: (grid) => (countItems(grid).diamond >= 2 || countItems(grid).stone >= 3) && countItems(grid).wood >= 2
-  },
-  {
-    id: 'rod', name: '🎣 Olta (Göl & Nehirden Balık Tut)', icon: '🎣', outType: 'tool', outKey: 'rod', count: 1,
-    hint: 'Çapraz 3 Odun yerleştir',
-    match: (grid) => countItems(grid).wood === 3 && totalNonEmpty(grid) === 3
-  },
-  {
-    id: 'sword', name: '🗡️ Lav & Elmas Kılıcı (+30 Hasar)', icon: '🗡️', outType: 'tool', outKey: 'sword', count: 1,
-    hint: '2 Elmas + 1 Lavtaşı + 1 Odun yerleştir',
-    match: (grid) => countItems(grid).diamond >= 2 && countItems(grid).wood >= 1 && (countItems(grid).lavastone >= 1 || totalNonEmpty(grid) === 3)
-  },
-  {
-    id: 'helmet', name: '🪖 Zırh Kaskı (+15 Max Can & +1 Zırh)', icon: '🪖', outType: 'armor', outKey: 'helmet', count: 1,
-    hint: '5 Taş veya Elmas (Kemer şekli)',
-    match: (grid) => (countItems(grid).stone === 5 || countItems(grid).diamond === 5) && totalNonEmpty(grid) === 5
-  },
-  {
-    id: 'chestplate', name: '🦺 Üst Zırh (+35 Max Can & +3 Zırh)', icon: '🦺', outType: 'armor', outKey: 'chestplate', count: 1,
-    hint: '8 Taş veya Elmas (Orta üst boş)',
-    match: (grid) => (countItems(grid).stone === 8 || countItems(grid).diamond === 8) && totalNonEmpty(grid) === 8
-  },
-  {
-    id: 'leggings', name: '👖 Alt Zırh (+25 Max Can & +2 Zırh)', icon: '👖', outType: 'armor', outKey: 'leggings', count: 1,
-    hint: '7 Taş veya Elmas',
-    match: (grid) => (countItems(grid).stone === 7 || countItems(grid).diamond === 7) && totalNonEmpty(grid) === 7
-  },
-  {
-    id: 'boots', name: '👢 Zırh Botları (+15 Max Can & +Hız)', icon: '👢', outType: 'armor', outKey: 'boots', count: 1,
-    hint: '4 Taş veya Elmas',
-    match: (grid) => (countItems(grid).stone === 4 || countItems(grid).diamond === 4) && totalNonEmpty(grid) === 4
-  }
-];
-
 function countItems(grid) {
   const c = {};
   grid.forEach(item => { if (item) c[item] = (c[item] || 0) + 1; });
@@ -125,7 +70,19 @@ function totalNonEmpty(grid) {
   return grid.filter(Boolean).length;
 }
 
-// 3D İsim Etiketi ve Konuşma Baloncuğu Sprite Üretici
+const CRAFT_RECIPES = [
+  { id: 'plank', name: '🪵 4x İşlenmiş Kalas', icon: '🪵', outType: 'block', outKey: 'plank', count: 4, match: (g) => countItems(g).wood === 1 && totalNonEmpty(g) === 1 },
+  { id: 'brick', name: '🧱 4x Kızıl Tuğla', icon: '🧱', outType: 'block', outKey: 'brick', count: 4, match: (g) => countItems(g).stone === 2 && countItems(g).dirt === 1 && totalNonEmpty(g) === 3 },
+  { id: 'glass', name: '🪟 4x Cam Bloğu', icon: '🪟', outType: 'block', outKey: 'glass', count: 4, match: (g) => countItems(g).sandstone === 2 && countItems(g).lavastone === 1 && totalNonEmpty(g) === 3 },
+  { id: 'pickaxe', name: '⛏️ Elmas Kazma (2x Kazı +2 Güç)', icon: '⛏️', outType: 'tool', outKey: 'pickaxe', count: 1, match: (g) => (countItems(g).diamond >= 2 || countItems(g).stone >= 3) && countItems(g).wood >= 2 },
+  { id: 'rod', name: '🎣 Olta (Göl & Nehirden Balık Tut)', icon: '🎣', outType: 'tool', outKey: 'rod', count: 1, match: (g) => countItems(g).wood === 3 && totalNonEmpty(g) === 3 },
+  { id: 'sword', name: '🗡️ Lav & Elmas Kılıcı (+30 Hasar)', icon: '🗡️', outType: 'tool', outKey: 'sword', count: 1, match: (g) => countItems(g).diamond >= 2 && countItems(g).wood >= 1 && (countItems(g).lavastone >= 1 || totalNonEmpty(g) === 3) },
+  { id: 'helmet', name: '🪖 Zırh Kaskı (+15 Can & +1 Zırh)', icon: '🪖', outType: 'armor', outKey: 'helmet', count: 1, match: (g) => (countItems(g).stone === 5 || countItems(g).diamond === 5) && totalNonEmpty(g) === 5 },
+  { id: 'chestplate', name: '🦺 Üst Zırh (+35 Can & +3 Zırh)', icon: '🦺', outType: 'armor', outKey: 'chestplate', count: 1, match: (g) => (countItems(g).stone === 8 || countItems(g).diamond === 8) && totalNonEmpty(g) === 8 },
+  { id: 'leggings', name: '👖 Alt Zırh (+25 Can & +2 Zırh)', icon: '👖', outType: 'armor', outKey: 'leggings', count: 1, match: (g) => (countItems(g).stone === 7 || countItems(g).diamond === 7) && totalNonEmpty(g) === 7 },
+  { id: 'boots', name: '👢 Zırh Botları (+15 Can & +Hız)', icon: '👢', outType: 'armor', outKey: 'boots', count: 1, match: (g) => (countItems(g).stone === 4 || countItems(g).diamond === 4) && totalNonEmpty(g) === 4 }
+];
+
 function createSpeechSprite(nickname, chatText = '') {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -133,7 +90,6 @@ function createSpeechSprite(nickname, chatText = '') {
   const ctx = canvas.getContext('2d');
 
   if (chatText) {
-    // Beyaz Konuşma Baloncuğu
     ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
     ctx.strokeStyle = '#00f3ff';
     ctx.lineWidth = 5;
@@ -149,7 +105,6 @@ function createSpeechSprite(nickname, chatText = '') {
     ctx.fillText(shortMsg, 256, 66);
   }
 
-  // Oyuncu İsim Plakası
   ctx.fillStyle = 'rgba(10, 12, 20, 0.78)';
   ctx.beginPath();
   ctx.roundRect(126, 114, 260, 44, 12);
@@ -165,6 +120,209 @@ function createSpeechSprite(nickname, chatText = '') {
   const sprite = new THREE.Sprite(mat);
   sprite.scale.set(3.4, 1.28, 1);
   return sprite;
+}
+
+// =========================================================================
+// GERÇEKÇİ KOLLU, BACAKLI VE SURATLI HAYVAN & GECE YARATIĞI MODELLERİ
+// =========================================================================
+function buildDetailedAnimalMesh(kind) {
+  const group = new THREE.Group();
+  const configs = {
+    cow:     { body: 0x5c3a21, spot: 0xf8fafc, head: 0x78350f, scale: 1.0, horn: true },
+    sheep:   { body: 0xf1f5f9, spot: 0xcbd5e1, head: 0x475569, scale: 0.88, horn: false },
+    chicken: { body: 0xffffff, spot: 0xfef08a, head: 0xffffff, scale: 0.58, comb: true }
+  };
+  const cfg = configs[kind] || configs.cow;
+  const s = cfg.scale;
+
+  // Gövde
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(0.68 * s, 0.56 * s, 1.05 * s),
+    new THREE.MeshStandardMaterial({ color: cfg.body, roughness: 0.85 })
+  );
+  torso.position.y = 0.62 * s;
+  group.add(torso);
+
+  // Kafa ve Surat (Gözler + Burun/Gaga + Kulak/Boynuz)
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46 * s, 0.44 * s, 0.46 * s),
+    new THREE.MeshStandardMaterial({ color: cfg.head })
+  );
+  head.position.set(0, 0.88 * s, 0.62 * s);
+  group.add(head);
+
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+  const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  [-0.13 * s, 0.13 * s].forEach(ex => {
+    const ew = new THREE.Mesh(new THREE.BoxGeometry(0.11 * s, 0.09 * s, 0.04 * s), eyeWhite);
+    ew.position.set(ex, 0.94 * s, 0.85 * s);
+    const ep = new THREE.Mesh(new THREE.BoxGeometry(0.06 * s, 0.06 * s, 0.05 * s), eyeMat);
+    ep.position.set(ex, 0.94 * s, 0.86 * s);
+    group.add(ew, ep);
+  });
+
+  // Burun / Gaga
+  const snout = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26 * s, 0.16 * s, 0.12 * s),
+    new THREE.MeshStandardMaterial({ color: cfg.comb ? 0xf59e0b : 0xfda4af })
+  );
+  snout.position.set(0, 0.80 * s, 0.88 * s);
+  group.add(snout);
+
+  if (cfg.horn) {
+    [-0.2 * s, 0.2 * s].forEach(hx => {
+      const horn = new THREE.Mesh(new THREE.BoxGeometry(0.08 * s, 0.18 * s, 0.08 * s), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+      horn.position.set(hx, 1.15 * s, 0.6 * s);
+      group.add(horn);
+    });
+  }
+  if (cfg.comb) {
+    const comb = new THREE.Mesh(new THREE.BoxGeometry(0.08 * s, 0.16 * s, 0.22 * s), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    comb.position.set(0, 1.15 * s, 0.62 * s);
+    group.add(comb);
+  }
+
+  // 4 Hareketli Bacak
+  const legGeo = new THREE.BoxGeometry(0.16 * s, 0.42 * s, 0.16 * s);
+  const legMat = new THREE.MeshStandardMaterial({ color: cfg.head });
+  const legs = [];
+  [[-0.22 * s, 0.35 * s], [0.22 * s, 0.35 * s], [-0.22 * s, -0.35 * s], [0.22 * s, -0.35 * s]].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(legGeo, legMat);
+    leg.position.set(lx, 0.21 * s, lz);
+    group.add(leg);
+    legs.push(leg);
+  });
+
+  group.userData.legs = legs;
+  return group;
+}
+
+function buildDetailedMonsterMesh(monsterType) {
+  const group = new THREE.Group();
+
+  if (monsterType === 'ghost') {
+    // HAYALET (Yarı Saydam Süzülen Ruh, Kollar ve Parlayan Gözler)
+    const ghostMat = new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.55,
+      transparent: true,
+      opacity: 0.68
+    });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 1.25, 10), ghostMat);
+    body.position.y = 1.15;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), ghostMat);
+    head.position.y = 1.92;
+
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.65, 0.16), ghostMat);
+    armL.position.set(-0.46, 1.35, 0.22);
+    armL.rotation.x = -0.9;
+    const armR = armL.clone();
+    armR.position.set(0.46, 1.35, 0.22);
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
+    eyeL.position.set(-0.12, 1.95, 0.29);
+    const eyeR = eyeL.clone();
+    eyeR.position.set(0.12, 1.95, 0.29);
+
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0x090d16 }));
+    mouth.position.set(0, 1.80, 0.30);
+
+    group.add(body, head, armL, armR, eyeL, eyeR, mouth);
+    group.userData = { armL, armR, legL: null, legR: null, isGhost: true };
+    return group;
+  }
+
+  if (monsterType === 'skeleton') {
+    // İSKELET (Kemik Gövde, Kurukafa Suratı, İnce Kemik Kol & Bacaklar)
+    const boneMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 });
+    const ribMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1 });
+
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.78, 0.18), boneMat);
+    spine.position.y = 1.12;
+    group.add(spine);
+
+    for (let r = 0; r < 3; r++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.09, 0.32), ribMat);
+      rib.position.set(0, 0.92 + r * 0.2, 0);
+      group.add(rib);
+    }
+
+    const skull = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), boneMat);
+    skull.position.y = 1.76;
+    const socketMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.06), socketMat);
+    eyeL.position.set(-0.12, 1.80, 0.23);
+    const eyeR = eyeL.clone();
+    eyeR.position.set(0.12, 1.80, 0.23);
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.06), socketMat);
+    jaw.position.set(0, 1.62, 0.23);
+    group.add(skull, eyeL, eyeR, jaw);
+
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.12), boneMat);
+    armL.position.set(-0.38, 1.25, 0.28);
+    armL.rotation.x = -1.2;
+    const armR = armL.clone();
+    armR.position.set(0.38, 1.25, 0.28);
+
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.74, 0.13), boneMat);
+    legL.position.set(-0.15, 0.37, 0);
+    const legR = legL.clone();
+    legR.position.set(0.15, 0.37, 0);
+
+    group.add(armL, armR, legL, legR);
+    group.userData = { armL, armR, legL, legR, isGhost: false };
+    return group;
+  }
+
+  // YIRTIK KIYAFETLİ ZOMBİ (Yeşil Surat, İleri Uzanmış Kollar, Yırtık Pırtık Tişört & Pantolon)
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.75 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.9 });
+  const tornMat = new THREE.MeshStandardMaterial({ color: 0x365314 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.9 });
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.34), shirtMat);
+  torso.position.y = 1.12;
+  // Yırtık kıyafet yamaları
+  const tear1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.36), tornMat);
+  tear1.position.set(-0.18, 0.95, 0);
+  const tear2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.36), tornMat);
+  tear2.position.set(0.2, 1.28, 0);
+  group.add(torso, tear1, tear2);
+
+  // Zombi Kafası & Suratı
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.52), skinMat);
+  head.position.y = 1.78;
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.05), eyeMat);
+  eyeL.position.set(-0.13, 1.82, 0.25);
+  const eyeR = eyeL.clone();
+  eyeR.position.set(0.13, 1.82, 0.25);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.05), new THREE.MeshBasicMaterial({ color: 0x1a2e05 }));
+  mouth.position.set(0, 1.65, 0.25);
+  group.add(head, eyeL, eyeR, mouth);
+
+  // İleri Uzanmış Zombi Kolları (Yırtık kollu)
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.2), skinMat);
+  armL.position.set(-0.43, 1.28, 0.28);
+  armL.rotation.x = -1.35;
+  const sleeveL = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.28, 0.23), shirtMat);
+  sleeveL.position.set(0, 0.22, 0);
+  armL.add(sleeveL);
+
+  const armR = armL.clone();
+  armR.position.set(0.43, 1.28, 0.28);
+
+  // Yürüyen Bacaklar
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.74, 0.24), pantsMat);
+  legL.position.set(-0.16, 0.37, 0);
+  const legR = legL.clone();
+  legR.position.set(0.16, 0.37, 0);
+
+  group.add(armL, armR, legL, legR);
+  group.userData = { armL, armR, legL, legR, isGhost: false };
+  return group;
 }
 
 export function startRblocksCraft(mountId, state, onGameEnd) {
@@ -183,15 +341,12 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   const mount = document.getElementById(mountId);
   mount.style.position = 'relative';
 
-  // HUD Arayüzü: Sol Üst Statlar, Sağ Üst Akan Multiplayer Chat, Alt Tek Satır Chat, Drag&Drop Crafting Modal
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:absolute; inset:0; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; padding:10px 14px; z-index:10; font-family:Segoe UI, sans-serif; touch-action:none;';
   overlay.innerHTML = `
-    <!-- ÜST PANEL -->
     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-      <!-- Sol Üst: Can, Tokluk, Güç, Zırh ve Araç Butonları -->
       <div style="display:flex; flex-direction:column; gap:6px;">
-        <div style="background:rgba(10,12,20,0.86); border:1px solid #22c55e; border-radius:10px; padding:7px 12px; min-width:225px;">
+        <div style="background:rgba(10,12,20,0.86); border:1px solid #22c55e; border-radius:10px; padding:7px 12px; min-width:230px;">
           <div style="display:flex; justify-content:space-between; font-size:0.78rem; font-weight:bold;">
             <span id="rb-power" style="color:#ffd700;">⚡ Güç Sv. 1 | 🛡️ Zırh: 0</span>
             <span id="rb-score" style="color:#00f3ff;">Skor: 0</span>
@@ -203,6 +358,9 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
             <span id="rb-hp-text">❤️ Can: 100/100</span>
             <span id="rb-hunger-text">🍗 Tokluk: 100%</span>
           </div>
+          <div id="rb-gear-badge" style="font-size:0.72rem; color:#fde047; margin-top:3px; border-top:1px solid rgba(255,255,255,0.1); padding-top:2px;">
+            🗡️ Tahta Kılıç • ⛏️ Tahta Kazma
+          </div>
         </div>
 
         <div style="pointer-events:auto; display:flex; gap:5px; flex-wrap:wrap;">
@@ -212,7 +370,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         </div>
       </div>
 
-      <!-- Orta Üst: Gece / Gündüz Saati & Online Oyuncu Sayısı -->
       <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
         <div id="rb-time-box" style="background:rgba(15,23,42,0.88); border:2px solid #facc15; border-radius:20px; padding:5px 14px; font-size:0.84rem; font-weight:900; color:#fef08a;">
           ☀️ GÜNDÜZ — 03:00
@@ -222,40 +379,33 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         </div>
       </div>
 
-      <!-- Sağ Üst: Şeffaf Akan Multiplayer Sohbet Penceresi -->
       <div style="width:270px; max-width:42vw; background:rgba(10,12,20,0.48); backdrop-filter:blur(3px); border:1px solid rgba(255,255,255,0.2); border-radius:10px; padding:6px 10px; max-height:125px; overflow-y:auto; font-size:0.76rem; text-shadow:1px 1px 2px #000;" id="rb-live-chat-feed">
         <div style="color:#00f3ff; font-weight:bold;">💬 Dünya Sohbeti (Canlı)</div>
       </div>
     </div>
 
-    <!-- ORTA NİŞANGAH & BİLDİRİM -->
     <div style="align-self:center; text-align:center;">
       <div id="rb-toast" style="background:rgba(0,0,0,0.82); border:1px solid #ffd700; color:#ffd700; padding:4px 14px; border-radius:14px; font-size:0.82rem; font-weight:bold; margin-bottom:4px; opacity:0; transition:opacity 0.25s;"></div>
       <div style="font-size:28px; color:#ffffff; text-shadow:0 0 8px #000;">+</div>
     </div>
 
-    <!-- DRAG & DROP 3x3 CRAFTING TABLE POP-UP PENCERESİ -->
+    <!-- DRAG & DROP 3x3 CRAFTING TABLE -->
     <div id="rb-craft-modal" style="display:none; pointer-events:auto; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:94%; max-width:540px; background:rgba(12,15,26,0.97); border:2px solid #ffd700; border-radius:16px; padding:16px; z-index:35; box-shadow:0 0 40px rgba(0,0,0,0.95);">
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.15); padding-bottom:8px; margin-bottom:10px;">
-        <strong style="color:#ffd700; font-size:1rem;">⚒️ Crafting Table (Malzemeleri 3x3 Izgaraya Sürükle & Bırak)</strong>
+        <strong style="color:#ffd700; font-size:1rem;">⚒️ Crafting Table (Sürükle & Bırak veya Tıkla)</strong>
         <button id="rb-close-craft" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 10px; font-weight:bold; cursor:pointer;">✖</button>
       </div>
 
       <div style="display:flex; gap:14px; align-items:center; justify-content:space-around; flex-wrap:wrap;">
-        <!-- Sol: Sürüklenebilir Hammaddeler -->
         <div style="flex:1; min-width:170px;">
-          <div style="font-size:0.75rem; color:#00f3ff; margin-bottom:6px; font-weight:bold;">📦 Hammaddeler (Sürükle veya Tıkla):</div>
+          <div style="font-size:0.75rem; color:#00f3ff; margin-bottom:6px; font-weight:bold;">📦 Hammaddeler:</div>
           <div id="craft-mat-pool" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;"></div>
         </div>
-
-        <!-- Orta: 3x3 Crafting Izgarası -->
         <div>
           <div style="font-size:0.75rem; color:#ffd700; margin-bottom:6px; font-weight:bold; text-align:center;">3x3 Üretim Alanı</div>
           <div id="craft-grid-3x3" style="display:grid; grid-template-columns:repeat(3, 48px); grid-template-rows:repeat(3, 48px); gap:5px; background:#090d16; padding:8px; border-radius:10px; border:1px solid #ffd700;"></div>
           <button id="craft-clear-grid" style="width:100%; margin-top:6px; padding:4px; border-radius:6px; background:#334155; color:#fff; border:none; font-size:0.75rem; cursor:pointer;">Izgarayı Temizle</button>
         </div>
-
-        <!-- Sağ: Üretim Çıktısı -->
         <div style="display:flex; flex-direction:column; align-items:center; gap:6px; min-width:120px;">
           <div style="font-size:0.75rem; color:#22c55e; font-weight:bold;">✨ Çıktı:</div>
           <div id="craft-result-slot" style="width:64px; height:64px; border-radius:12px; border:2px dashed #22c55e; background:#0f172a; display:flex; align-items:center; justify-content:center; font-size:1.8rem;">❓</div>
@@ -264,47 +414,43 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         </div>
       </div>
 
-      <!-- Kuşanılan Zırhlar & Tarif İpuçları -->
       <div style="margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:0.74rem; color:#94a3b8;">
         <div id="equipped-armor-bar">🪖 Kask: Yok | 🦺 Üst: Yok | 👖 Alt: Yok | 👢 Bot: Yok</div>
         <details style="cursor:pointer; color:#00f3ff;">
           <summary>📜 Tarif Rehberi</summary>
           <div style="margin-top:4px; color:#cbd5e1; line-height:1.4;">
             • <strong>Kalas:</strong> 1 Odun | <strong>Tuğla:</strong> 2 Taş + 1 Toprak | <strong>Cam:</strong> 2 Kumtaşı + 1 Lavtaşı<br/>
-            • <strong>Olta:</strong> 3 Odun | <strong>Kazma:</strong> 3 Taş + 2 Odun | <strong>Kılıç:</strong> 2 Elmas + 1 Lavtaşı + 1 Odun<br/>
+            • <strong>Olta:</strong> 3 Odun | <strong>Elmas Kazma:</strong> 3 Taş + 2 Odun | <strong>Elmas Kılıç:</strong> 2 Elmas + 1 Lavtaşı + 1 Odun<br/>
             • <strong>Zırhlar:</strong> 4 Taş/Elmas (Bot), 5 (Kask), 7 (Alt Zırh), 8 (Üst Zırh)
           </div>
         </details>
       </div>
     </div>
 
-    <!-- ALT PANEL: Joystick, Hotbar + Tek Satır Sohbet Kutusu, Sağ Aksiyonlar -->
+    <!-- ALT PANEL -->
     <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:8px;">
       <div id="rb-joy-zone" style="pointer-events:auto; width:108px; height:108px; border-radius:50%; background:rgba(255,255,255,0.14); border:2px solid #22c55e; backdrop-filter:blur(4px); position:relative; display:flex; justify-content:center; align-items:center; touch-action:none; flex-shrink:0;">
         <div id="rb-joy-knob" style="width:44px; height:44px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #ffffff, #94a3b8); box-shadow:0 4px 12px rgba(0,0,0,0.6); pointer-events:none;"></div>
       </div>
 
-      <!-- Orta Sütun: Hotbar + Tek Satır Sohbet Yazma Alanı -->
-      <div style="pointer-events:auto; display:flex; flex-direction:column; gap:5px; align-items:center; flex:1; max-width:520px;">
+      <div style="pointer-events:auto; display:flex; flex-direction:column; gap:5px; align-items:center; flex:1; max-width:560px;">
         <div id="rb-hotbar" style="display:flex; gap:4px; background:rgba(10,12,20,0.88); padding:5px; border-radius:10px; border:1px solid rgba(255,255,255,0.25); flex-wrap:wrap; justify-content:center;">
-          <button data-slot="brick"     class="rb-slot" style="padding:5px 8px; border-radius:7px; border:2px solid #ffd700; background:#7f1d1d; color:#fff; font-weight:bold; font-size:0.74rem; cursor:pointer;">🧱 <span id="inv-brick">6</span></button>
+          <button data-slot="woodSword" class="rb-slot" style="padding:5px 8px; border-radius:7px; border:2px solid #ffd700; background:#451a03; color:#fde047; font-weight:bold; font-size:0.74rem; cursor:pointer;">🗡️ <span id="inv-woodSword">1</span></button>
+          <button data-slot="woodPick"  class="rb-slot" style="padding:5px 8px; border-radius:7px; border:1px solid #64748b; background:#451a03; color:#fed7aa; font-weight:bold; font-size:0.74rem; cursor:pointer;">⛏️ <span id="inv-woodPick">1</span></button>
+          <button data-slot="brick"     class="rb-slot" style="padding:5px 8px; border-radius:7px; border:1px solid #64748b; background:#7f1d1d; color:#fff; font-weight:bold; font-size:0.74rem; cursor:pointer;">🧱 <span id="inv-brick">6</span></button>
           <button data-slot="plank"     class="rb-slot" style="padding:5px 8px; border-radius:7px; border:1px solid #64748b; background:#78350f; color:#fff; font-weight:bold; font-size:0.74rem; cursor:pointer;">🪵 <span id="inv-plank">6</span></button>
           <button data-slot="stone"     class="rb-slot" style="padding:5px 8px; border-radius:7px; border:1px solid #64748b; background:#1e293b; color:#fff; font-weight:bold; font-size:0.74rem; cursor:pointer;">🪨 <span id="inv-stone">6</span></button>
           <button data-slot="dirt"      class="rb-slot" style="padding:5px 8px; border-radius:7px; border:1px solid #64748b; background:#14532d; color:#fff; font-weight:bold; font-size:0.74rem; cursor:pointer;">🟫 <span id="inv-dirt">8</span></button>
-          <button data-slot="sandstone" class="rb-slot" style="padding:5px 8px; border-radius:7px; border:1px solid #64748b; background:#854d0e; color:#fff; font-weight:bold; font-size:0.74rem; cursor:pointer;">🟨 <span id="inv-sandstone">2</span></button>
-          <button data-slot="glass"     class="rb-slot" style="padding:5px 8px; border-radius:7px; border:1px solid #64748b; background:#0369a1; color:#fff; font-weight:bold; font-size:0.74rem; cursor:pointer;">🪟 <span id="inv-glass">2</span></button>
           <button data-slot="torch"     class="rb-slot" style="padding:5px 8px; border-radius:7px; border:1px solid #64748b; background:#92400e; color:#fef08a; font-weight:bold; font-size:0.74rem; cursor:pointer;">🔥 <span id="inv-torch">4</span></button>
           <button data-slot="rod"       class="rb-slot" style="padding:5px 8px; border-radius:7px; border:1px solid #64748b; background:#0f172a; color:#38bdf8; font-weight:bold; font-size:0.74rem; cursor:pointer;">🎣 <span id="inv-rod">0</span></button>
         </div>
 
-        <!-- Tek Satır Oyun İçi Sohbet Yazma Alanı -->
         <form id="rb-chat-form" style="display:flex; width:100%; gap:5px;">
           <input type="text" id="rb-chat-input" placeholder="💬 Oyunculara mesaj yaz (Enter)..." maxlength="80" style="flex:1; padding:6px 10px; border-radius:8px; border:1px solid #00f3ff; background:rgba(9,13,22,0.85); color:#fff; font-size:0.8rem;" />
           <button type="submit" style="padding:6px 12px; border-radius:8px; background:#00f3ff; color:#000; border:none; font-weight:bold; font-size:0.78rem; cursor:pointer;">Gönder</button>
         </form>
       </div>
 
-      <!-- Sağ Aksiyonlar -->
       <div style="pointer-events:auto; display:flex; flex-direction:column; gap:7px; align-items:flex-end; flex-shrink:0;">
         <button id="rb-btn-jump" style="width:64px; height:42px; border-radius:12px; background:rgba(59,130,246,0.82); border:2px solid #93c5fd; color:#fff; font-weight:bold; font-size:0.8rem; touch-action:none;">▲ ZIPLA</button>
         <div style="display:flex; gap:7px;">
@@ -316,7 +462,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   `;
   mount.appendChild(overlay);
 
-  // Three.js Sahne
   const width = 1280;
   const height = 720;
   const scene = new THREE.Scene();
@@ -337,7 +482,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   sunLight.position.set(30, 48, 22);
   scene.add(sunLight);
 
-  // Blok Materyalleri
   const blockMaterials = {};
   Object.values(BLOCK_DEFS).forEach(b => {
     blockMaterials[b.id] = new THREE.MeshStandardMaterial({
@@ -377,22 +521,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     return mesh;
   }
 
-  function removeVoxelBlock(mesh) {
-    if (!mesh || mesh.userData.isBedrock) return false;
-    const bx = mesh.position.x, by = mesh.position.y, bz = mesh.position.z;
-    const k = keyOf(bx, by, bz);
-    minedCoords.add(k);
-    blockMap.delete(k);
-    revealUndergroundAt(bx, by, bz);
-    const idx = worldBlocks.indexOf(mesh);
-    if (idx !== -1) worldBlocks.splice(idx, 1);
-    scene.remove(mesh);
-    return true;
-  }
-
-  // =========================================================================
-  // YÜKSEK PERFORMANSLI ÇOK KATMANLI ARAZİ (KAZDIKÇA ALT KATMAN AÇILIR)
-  // =========================================================================
   const gridRadius = isPS4 ? 20 : 32;
   const depthMin = -4;
   const minedCoords = new Set();
@@ -405,21 +533,31 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       if (ny < depthMin || minedCoords.has(k) || blockMap.has(k)) return;
       if (Math.abs(nx) > gridRadius || Math.abs(nz) > gridRadius) return;
 
-      if (ny === depthMin) {
-        addVoxelBlock(nx, ny, nz, 'stone', true);
-      } else if (ny <= -2) {
+      if (ny === depthMin) addVoxelBlock(nx, ny, nz, 'stone', true);
+      else if (ny <= -2) {
         const oreRoll = Math.abs(Math.sin(nx * 12.9898 + nz * 78.233 + ny * 37.719));
         if (oreRoll > 0.88) addVoxelBlock(nx, ny, nz, 'diamond', false);
         else if (oreRoll > 0.78) addVoxelBlock(nx, ny, nz, 'lavastone', false);
         else addVoxelBlock(nx, ny, nz, 'stone', false);
-      } else if (ny === -1) {
-        addVoxelBlock(nx, ny, nz, 'stone', false);
-      } else {
-        addVoxelBlock(nx, ny, nz, 'dirt', false);
-      }
+      } else if (ny === -1) addVoxelBlock(nx, ny, nz, 'stone', false);
+      else addVoxelBlock(nx, ny, nz, 'dirt', false);
     });
   }
 
+  function removeVoxelBlock(mesh) {
+    if (!mesh || mesh.userData.isBedrock) return false;
+    const bx = mesh.position.x, by = mesh.position.y, bz = mesh.position.z;
+    const k = keyOf(bx, by, bz);
+    minedCoords.add(k);
+    blockMap.delete(k);
+    const idx = worldBlocks.indexOf(mesh);
+    if (idx !== -1) worldBlocks.splice(idx, 1);
+    scene.remove(mesh);
+    revealUndergroundAt(bx, by, bz);
+    return true;
+  }
+
+  // Çok Katmanlı Nehir, Göl, Tepe ve Orman Dünyası
   for (let x = -gridRadius; x <= gridRadius; x++) {
     for (let z = -gridRadius; z <= gridRadius; z++) {
       const riverCenter = Math.sin(z * 0.14) * 6 - 10;
@@ -431,7 +569,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         addVoxelBlock(x, 0, z, 'water', true);
         continue;
       }
-
       if (distToRiver < 3.8 || distToLake < 7.8) {
         addVoxelBlock(x, 0, z, 'sandstone', false);
         continue;
@@ -445,26 +582,20 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         else if (hNoise > 0.4) hillH = 1;
       }
 
-      // Sadece görünen yüzey ve tepe yan duvarlarını oluştur (Kazılınca alt katman otomatik doğar)
-      for (let y = 0; y < hillH; y++) {
-        addVoxelBlock(x, y, z, 'dirt', false);
-      }
+      for (let y = 0; y < hillH; y++) addVoxelBlock(x, y, z, 'dirt', false);
       addVoxelBlock(x, hillH, z, 'grass', false);
     }
   }
 
-  // Başlangıç Meşaleleri
   addVoxelBlock(-2, 1, 5, 'torch', false);
   addVoxelBlock(2, 1, 5, 'torch', false);
 
-  // Sık Voksel Ağaçlar (Gölde veya nehirde olmayan düz alanlara)
   const treeCount = isPS4 ? 22 : 46;
   for (let t = 0; t < treeCount; t++) {
     const tx = Math.round((Math.random() - 0.5) * (gridRadius * 1.8));
     const tz = Math.round((Math.random() - 0.5) * (gridRadius * 1.8));
     if (Math.abs(tx) < 5 && Math.abs(tz) < 7) continue;
 
-    // Zemini bul
     let groundY = null;
     for (let y = 4; y >= 0; y--) {
       const b = blockMap.get(keyOf(tx, y, tz));
@@ -477,26 +608,22 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     for (let lx = -1; lx <= 1; lx++) {
       for (let lz = -1; lz <= 1; lz++) {
         addVoxelBlock(tx + lx, groundY + trunkH + 1, tz + lz, 'grass', false);
-        if (Math.abs(lx) + Math.abs(lz) <= 1) {
-          addVoxelBlock(tx + lx, groundY + trunkH + 2, tz + lz, 'grass', false);
-        }
+        if (Math.abs(lx) + Math.abs(lz) <= 1) addVoxelBlock(tx + lx, groundY + trunkH + 2, tz + lz, 'grass', false);
       }
     }
   }
 
-  // =========================================================================
-  // KARAKTER MODELİ & KAMERA MODU (1. ŞAHIS <-> 3. ŞAHIS ZOOM IN/OUT)
-  // =========================================================================
+  // Karakter ve Kamera Kurulumu
   const playerPos = new THREE.Vector3(0, 1.0, 6);
   let camYaw = 0;
   let camPitch = -0.15;
-  let zoomDistance = 0; // 0 = 1. Şahıs (Gözden), > 0.8 = 3. Şahıs (Karakter Görünür)
+  let zoomDistance = 0;
 
   const localHero = create3DAnimeCharacter(state.selectedChar, hasOverdrive, state.equippedOutfit, state.equippedWeapon);
-  localHero.visible = false; localHero.traverse(o => { o.frustumCulled = false; });
+  localHero.visible = false;
+  localHero.traverse(o => { o.frustumCulled = false; });
   scene.add(localHero);
 
-  // Kendi Konuşma Baloncuğumuz (3. Şahıs Modunda Kafa Üstünde Görünür)
   let myChatBubbleText = '';
   let myChatBubbleTimer = 0;
   let myNameSprite = createSpeechSprite(state.playerName, '');
@@ -505,18 +632,46 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
 
   function setMySpeechBubble(text) {
     myChatBubbleText = text;
-    myChatBubbleTimer = 420; // ~7 saniye görünür
+    myChatBubbleTimer = 420;
     localHero.remove(myNameSprite);
     myNameSprite = createSpeechSprite(state.playerName, text);
     myNameSprite.position.set(0, 2.55, 0);
     localHero.add(myNameSprite);
   }
 
-  // 1. Şahıs Sağ El Bloğu/Aleti
-  const handItem = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), blockMaterials.brick);
-  handItem.position.set(0.52, -0.36, -0.78);
-  camera.add(handItem);
+  // 1. Şahıs Sağ El: Varsayılan Tahta Kılıç / Tahta Kazma / Seçili Blok
+  const handGroup = new THREE.Group();
+  handGroup.position.set(0.52, -0.36, -0.78);
+
+  const woodSwordMesh = new THREE.Group();
+  const swBlade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.14), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+  swBlade.position.y = 0.25;
+  const swGuard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.16), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
+  swGuard.position.y = -0.12;
+  woodSwordMesh.add(swBlade, swGuard);
+  woodSwordMesh.rotation.x = -0.35;
+
+  const woodPickMesh = new THREE.Group();
+  const pkHandle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.72, 0.07), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+  const pkHead = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.1, 0.1), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+  pkHead.position.y = 0.32;
+  woodPickMesh.add(pkHandle, pkHead);
+  woodPickMesh.rotation.x = -0.35;
+  woodPickMesh.visible = false;
+
+  const handBlockMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), blockMaterials.brick);
+  handBlockMesh.visible = false;
+
+  handGroup.add(woodSwordMesh, woodPickMesh, handBlockMesh);
+  camera.add(handGroup);
   scene.add(camera);
+
+  function updateHandVisual(slot) {
+    woodSwordMesh.visible = (slot === 'woodSword');
+    woodPickMesh.visible = (slot === 'woodPick');
+    handBlockMesh.visible = (slot !== 'woodSword' && slot !== 'woodPick' && slot !== 'rod');
+    if (blockMaterials[slot]) handBlockMesh.material = blockMaterials[slot];
+  }
 
   function updateCameraModeBtn() {
     const btn = document.getElementById('rb-cam-btn');
@@ -529,7 +684,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     updateCameraModeBtn();
   };
 
-  // Fare Orta Tekerleği ile Zoom In / Zoom Out
   renderer.domElement.addEventListener('wheel', (e) => {
     e.preventDefault();
     zoomDistance = THREE.MathUtils.clamp(zoomDistance + e.deltaY * 0.005, 0, 11);
@@ -537,20 +691,33 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   }, { passive: false });
 
   // =========================================================================
-  // ENVANTER, ZIRHLAR, ARAÇLAR VE DRAG & DROP 3x3 CRAFTING TABLE
+  // VARSAYILAN EKİPMANLAR (TAHTA KILIÇ & TAHTA KAZMA) VE ENVANTER
   // =========================================================================
   const inv = {
-    brick: 6, plank: 6, wood: 6, stone: 6, dirt: 8, sandstone: 2,
-    diamond: 0, lavastone: 0, glass: 2, torch: 4, rod: 0, food: 2
+    woodSword: 1,
+    woodPick: 1,
+    brick: 6,
+    plank: 6,
+    wood: 6,
+    stone: 6,
+    dirt: 8,
+    sandstone: 2,
+    diamond: 0,
+    lavastone: 0,
+    glass: 2,
+    torch: 4,
+    rod: 0,
+    food: 2
   };
   const equippedArmor = { helmet: false, chestplate: false, leggings: false, boots: false };
-  const tools = { pickaxe: false, sword: false };
-  let selectedSlot = 'brick';
+  const tools = { woodSword: true, woodPick: true, pickaxe: false, sword: false };
+  let selectedSlot = 'woodSword';
+  let lastPlacedBlockSlot = 'brick';
 
   let hp = 100, maxHp = 100, hunger = 100;
   let powerLevel = hasOverdrive ? 3 : 1;
   let armorPoints = 0;
-  let swordDamage = hasOverdrive ? 35 : 16;
+  let swordDamage = hasOverdrive ? 38 : 18; // Varsayılan Tahta Kılıç hasarı dahil
   let score = 0, invulnTimer = 0, isGameOver = false;
 
   const craftGrid = Array(9).fill(null);
@@ -571,7 +738,12 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     document.getElementById('rb-hp-text').textContent = `❤️ Can: ${Math.ceil(hp)}/${maxHp}${hasShield ? ' 🛡️' : ''}`;
     document.getElementById('rb-hunger-text').textContent = `🍗 Tokluk: ${Math.ceil(hunger)}%`;
 
-    ['brick', 'plank', 'stone', 'dirt', 'sandstone', 'glass', 'torch', 'rod', 'food'].forEach(k => {
+    const swLabel = tools.sword ? '💎 Elmas Kılıç' : '🗡️ Tahta Kılıç';
+    const pkLabel = tools.pickaxe ? '💎 Elmas Kazma' : '⛏️ Tahta Kazma';
+    const gearEl = document.getElementById('rb-gear-badge');
+    if (gearEl) gearEl.textContent = `${swLabel} • ${pkLabel}`;
+
+    ['woodSword', 'woodPick', 'brick', 'plank', 'stone', 'dirt', 'torch', 'rod', 'food'].forEach(k => {
       const el = document.getElementById(`inv-${k}`);
       if (el) el.textContent = inv[k] || 0;
     });
@@ -597,7 +769,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     pool.querySelectorAll('[data-drag-mat]').forEach(el => {
       const mat = el.dataset.dragMat;
       el.ondragstart = () => { draggedMat = mat; };
-      // Dokunmatik veya tek tıkla boş ilk ızgara hücresine yerleştirme desteği
       el.onclick = () => {
         if ((inv[mat] || 0) <= 0) return;
         const emptyIdx = craftGrid.findIndex(x => x === null);
@@ -630,7 +801,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
           updateHud();
         }
       };
-      // Hücreye tıklayınca malzemeyi çantaya geri al
       cellEl.onclick = () => {
         if (craftGrid[idx]) {
           inv[craftGrid[idx]]++;
@@ -641,7 +811,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       };
     });
 
-    // Tarif Eşleşmesi Kontrolü
     const matched = CRAFT_RECIPES.find(r => r.match(craftGrid));
     const resSlot = document.getElementById('craft-result-slot');
     const resName = document.getElementById('craft-result-name');
@@ -656,6 +825,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         craftGrid.fill(null);
         if (matched.outType === 'block') {
           inv[matched.outKey] = (inv[matched.outKey] || 0) + matched.count;
+          lastPlacedBlockSlot = matched.outKey;
         } else if (matched.outType === 'tool') {
           if (matched.outKey === 'rod') inv.rod += 1;
           if (matched.outKey === 'pickaxe') { tools.pickaxe = true; powerLevel += 2; }
@@ -687,7 +857,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     document.getElementById('rb-craft-modal').style.display = 'block';
   };
   document.getElementById('rb-close-craft').onclick = () => {
-    // Kapatırken ızgaradaki malzemeleri çantaya iade et
     for (let i = 0; i < 9; i++) {
       if (craftGrid[i]) { inv[craftGrid[i]]++; craftGrid[i] = null; }
     }
@@ -702,14 +871,14 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     updateHud();
   };
 
-  // Hotbar & Gıda
   document.querySelectorAll('.rb-slot').forEach(btn => {
     btn.onclick = (e) => {
       e.stopPropagation();
       selectedSlot = btn.dataset.slot;
+      if (blockMaterials[selectedSlot]) lastPlacedBlockSlot = selectedSlot;
       document.querySelectorAll('.rb-slot').forEach(b => b.style.border = '1px solid #64748b');
       btn.style.border = '2px solid #ffd700';
-      if (blockMaterials[selectedSlot]) handItem.material = blockMaterials[selectedSlot];
+      updateHandVisual(selectedSlot);
     };
   });
 
@@ -725,18 +894,15 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   };
 
   // =========================================================================
-  // DOST HAYVANLAR & GECE CANAVARLARI
+  // ANATOMİK HAYVANLAR & 3 TÜR GECE YARATIĞI (ZOMBİ, İSKELET, HAYALET)
   // =========================================================================
   const animals = [];
   function spawnAnimal() {
-    const aGroup = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 1.0), new THREE.MeshStandardMaterial({ color: Math.random() > 0.5 ? 0x78350f : 0xf8fafc }));
-    body.position.y = 0.55;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
-    head.position.set(0, 0.85, 0.55);
-    aGroup.add(body, head);
-    aGroup.position.set((Math.random() - 0.5) * (gridRadius * 1.4), 1.0, (Math.random() - 0.5) * (gridRadius * 1.4));
-    aGroup.userData = { hp: 20, dirX: 0.015, dirZ: 0.015, timer: 80 };
+    const kinds = ['cow', 'sheep', 'chicken'];
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const aGroup = buildDetailedAnimalMesh(kind);
+    aGroup.position.set((Math.random() - 0.5) * (gridRadius * 1.4), 0.5, (Math.random() - 0.5) * (gridRadius * 1.4));
+    aGroup.userData = { ...aGroup.userData, hp: 20, dirX: 0.015, dirZ: 0.015, timer: 80, walkCycle: Math.random() * 6 };
     scene.add(aGroup);
     animals.push(aGroup);
   }
@@ -744,28 +910,45 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
 
   const zombies = [];
   function spawnNightMonster() {
-    const zGroup = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.0, 0.38), new THREE.MeshStandardMaterial({ color: 0x15803d }));
-    torso.position.y = 0.9;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), new THREE.MeshStandardMaterial({ color: 0x4d7c0f }));
-    head.position.y = 1.7;
-    zGroup.add(torso, head);
+    const mTypes = ['zombie', 'skeleton', 'ghost'];
+    const mType = mTypes[Math.floor(Math.random() * mTypes.length)];
+    const zGroup = buildDetailedMonsterMesh(mType);
 
     const ang = Math.random() * Math.PI * 2;
     zGroup.position.set(
       THREE.MathUtils.clamp(playerPos.x + Math.cos(ang) * 18, -gridRadius + 2, gridRadius - 2),
-      1.0,
+      0.5,
       THREE.MathUtils.clamp(playerPos.z + Math.sin(ang) * 18, -gridRadius + 2, gridRadius - 2)
     );
-    zGroup.userData = { hp: 42 * diff.speedMult, speed: 0.022 * diff.speedMult, atkTimer: 50 };
+    zGroup.userData = {
+      ...zGroup.userData,
+      monsterType: mType,
+      hp: (mType === 'ghost' ? 32 : (mType === 'skeleton' ? 38 : 48)) * diff.speedMult,
+      speed: (mType === 'ghost' ? 0.025 : 0.021) * diff.speedMult,
+      atkTimer: 50,
+      walkCycle: Math.random() * 6
+    };
     scene.add(zGroup);
     zombies.push(zGroup);
   }
 
   // =========================================================================
-  // MULTIPLAYER SENKRONİZASYON & CANLI SOHBET (SUPABASE REALTIME)
+  // KÜRESEL ZAMAN SENKRONİZASYONU (TÜM OYUNCULAR İÇİN AYNI SAAT)
   // =========================================================================
-  const remotePlayers = new Map(); // nickname -> { mesh, sprite, targetPos, targetYaw }
+  const DAY_DURATION = 180; // 3 Dakika Gündüz
+  const NIGHT_DURATION = 120; // 2 Dakika Gece
+  const FULL_CYCLE = DAY_DURATION + NIGHT_DURATION; // 300 Saniye Küresel Periyot
+  let isNight = false;
+
+  function getSyncedCycleElapsed() {
+    // Evrensel Unix UTC saniyesine göre hesaplandığı için dünyadaki tüm oyuncular aynı saniyeyi görür
+    return (Date.now() / 1000) % FULL_CYCLE;
+  }
+
+  // =========================================================================
+  // MULTIPLAYER SENKRONİZASYON & CANLI SOHBET
+  // =========================================================================
+  const remotePlayers = new Map();
   let mpChannel = null;
 
   function appendLiveChatFeed(sender, text) {
@@ -791,7 +974,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         const badge = document.getElementById('rb-online-badge');
         if (badge) badge.textContent = `🌐 Online Oyuncu: ${Math.max(1, activeNames.length)}`;
 
-        // Çıkan oyuncuları sahneden kaldır
         for (const [rName, rObj] of remotePlayers.entries()) {
           if (!activeNames.includes(rName)) {
             scene.remove(rObj.mesh);
@@ -832,7 +1014,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       });
   }
 
-  // Tek Satır Sohbet Formu Gönderimi
   document.getElementById('rb-chat-form').onsubmit = async (e) => {
     e.preventDefault();
     const input = document.getElementById('rb-chat-input');
@@ -854,19 +1035,20 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   };
 
   // =========================================================================
-  // SOL TIK KAZMA / SALDIRI & SAĞ TIK BLOK KOYMA / OLTA İLE BALIK TUTMA
+  // SOL TIK KAZMA / SALDIRI & SAĞ TIK BLOK KOYMA / OLTA
   // =========================================================================
   const raycaster = new THREE.Raycaster();
 
   function mineOrAttack() {
     if (isGameOver) return;
-    handItem.position.z = -1.1;
-    setTimeout(() => { handItem.position.z = -0.78; }, 90);
+    handGroup.position.z = -1.1;
+    handGroup.rotation.x = 0.55;
+    setTimeout(() => { handGroup.position.z = -0.78; handGroup.rotation.x = 0; }, 110);
 
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
     const maxReach = zoomDistance + 6.5;
 
-    // 1. Gece Canavarı
+    // 1. Gece Canavarına Saldırı (Tahta veya Elmas Kılıç)
     const zHits = raycaster.intersectObjects(zombies, true);
     if (zHits.length > 0 && zHits[0].distance <= maxReach) {
       let targetZ = zHits[0].object;
@@ -874,6 +1056,9 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       if (zombies.includes(targetZ)) {
         sound.playHit(4);
         targetZ.userData.hp -= swordDamage;
+        const push = new THREE.Vector3().subVectors(targetZ.position, playerPos).setY(0).normalize();
+        targetZ.position.add(push.multiplyScalar(0.9));
+
         if (targetZ.userData.hp <= 0) {
           sound.playExplosion();
           scene.remove(targetZ);
@@ -881,7 +1066,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
           score += 60 * diff.rewardMult;
           powerLevel++;
           inv.diamond += 1;
-          showToast('🧟 Yaratık Yenildi! (+1 Elmas, +1 Güç)');
+          showToast('⚔️ Yaratık Yenildi! (+1 Elmas, +1 Güç)');
           updateHud();
         }
         return;
@@ -910,7 +1095,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       }
     }
 
-    // 3. Blok Kazma (Çimen, Toprak, Taş, Kumtaşı, Elmas, Lavtaşı, Odun...)
+    // 3. Blok Kazma (Varsayılan Tahta Kazma ile her zaman kazabilir)
     const bHits = raycaster.intersectObjects(worldBlocks, false);
     if (bHits.length > 0 && bHits[0].distance <= maxReach) {
       const hitMesh = bHits[0].object;
@@ -934,7 +1119,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     if (bHits.length > 0 && bHits[0].distance <= maxReach) {
       const hit = bHits[0];
 
-      // Olta seçiliyse ve suya bakılıyorsa balık tut!
+      // Olta seçiliyse ve suya sağ tıklandıysa balık tut
       if (selectedSlot === 'rod' && hit.object.userData.typeId === 'water') {
         if ((inv.rod || 0) <= 0) { showToast('⚠️ Önce Crafting Table\'dan Olta üretmelisin!'); return; }
         sound.playCoin();
@@ -945,8 +1130,10 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         return;
       }
 
-      if ((inv[selectedSlot] || 0) <= 0 || selectedSlot === 'rod') {
-        showToast('⚠️ Çantada bu bloktan kalmadı!');
+      // Kılıç veya kazma seçiliyken sağ tık basılırsa en son seçili/mevcut bloğu koy
+      const blockToPlace = blockMaterials[selectedSlot] ? selectedSlot : lastPlacedBlockSlot;
+      if ((inv[blockToPlace] || 0) <= 0) {
+        showToast('⚠️ Çantada yerleştirilecek blok kalmadı!');
         return;
       }
 
@@ -957,8 +1144,8 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
 
       if (Math.abs(nx - playerPos.x) < 0.65 && Math.abs(nz - playerPos.z) < 0.65 && Math.abs(ny - playerPos.y) < 1.2) return;
 
-      if (ny >= depthMin + 1 && ny <= 16 && addVoxelBlock(nx, ny, nz, selectedSlot, false)) {
-        inv[selectedSlot]--;
+      if (ny >= depthMin + 1 && ny <= 16 && addVoxelBlock(nx, ny, nz, blockToPlace, false)) {
+        inv[blockToPlace]--;
         sound.playCoin();
         score += 15 * diff.rewardMult;
         updateHud();
@@ -966,12 +1153,11 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     }
   }
 
-  // =========================================================================
-  // FARE (SOL TIK KAZMA / SAĞ TIK KOYMA / SÜRÜKLEME BAKIŞ) & JOYSTICK
-  // =========================================================================
+  // Fare Sol Tık = Kaz/Vur, Fare Sağ Tık = Blok Koy/Olta, Fare Sürükle = Kamera Döndür
   let isMouseDown = false, mouseMoved = false, prevMX = 0, prevMY = 0, downButton = 0;
 
   renderer.domElement.addEventListener('mousedown', (e) => {
+    e.preventDefault();
     isMouseDown = true;
     mouseMoved = false;
     downButton = e.button;
@@ -1079,13 +1265,10 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   document.getElementById('rb-btn-place').addEventListener('touchstart', (e) => { e.preventDefault(); placeBlockOrFish(); }, { passive: false });
   document.getElementById('rb-btn-place').addEventListener('mousedown', placeBlockOrFish);
 
-  // Zaman Döngüsü (3 dk Gündüz / 2 dk Gece) & Multiplayer Konum Yayını
-  const DAY_DURATION = 180, NIGHT_DURATION = 120, FULL_CYCLE = 300;
-  let cycleElapsed = 0, isNight = false, mpSyncTimer = 0;
-
+  let mpSyncTimer = 0;
   const zombieSpawner = setInterval(() => {
-    if (!isGameOver && isNight && zombies.length < (isPS4 ? 5 : 10)) spawnNightMonster();
-  }, 4800);
+    if (!isGameOver && isNight && zombies.length < (isPS4 ? 6 : 12)) spawnNightMonster();
+  }, 4500);
 
   let lastFrameTime = performance.now();
   let animId;
@@ -1100,33 +1283,48 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
 
-    // Gece / Gündüz Döngüsü
-    cycleElapsed = (cycleElapsed + dt) % FULL_CYCLE;
+    // TÜM OYUNCULAR İÇİN KÜRESEL SENKRONİZE GECE / GÜNDÜZ SAATİ
+    const cycleElapsed = getSyncedCycleElapsed();
     const timeBox = document.getElementById('rb-time-box');
     if (cycleElapsed < DAY_DURATION) {
-      if (isNight) { isNight = false; zombies.forEach(z => scene.remove(z)); zombies.length = 0; }
+      if (isNight) {
+        isNight = false;
+        showToast('☀️ GÜNEŞ DOĞDU! Tüm dünyada gündüz başladı.');
+        zombies.forEach(z => scene.remove(z));
+        zombies.length = 0;
+      }
       const rem = Math.ceil(DAY_DURATION - cycleElapsed);
-      if (timeBox) { timeBox.textContent = `☀️ GÜNDÜZ — ${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`; timeBox.style.borderColor = '#facc15'; }
+      if (timeBox) {
+        timeBox.textContent = `☀️ GÜNDÜZ — ${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`;
+        timeBox.style.borderColor = '#facc15';
+        timeBox.style.color = '#fef08a';
+      }
       scene.background.setHex(0x60a5fa); scene.fog.color.setHex(0x60a5fa); sunLight.intensity = 1.4; hemiLight.intensity = 1.0;
     } else {
-      if (!isNight) { isNight = true; sound.playExplosion(); showToast('🌙 GECE BAŞLADI (2 DK)! Yaratıklar yaklaşırsa saldırır!'); spawnNightMonster(); }
+      if (!isNight) {
+        isNight = true;
+        sound.playExplosion();
+        showToast('🌙 GECE BAŞLADI! Zombiler, İskeletler ve Hayaletler ortaya çıktı!');
+        spawnNightMonster();
+        spawnNightMonster();
+      }
       const rem = Math.ceil(FULL_CYCLE - cycleElapsed);
-      if (timeBox) { timeBox.textContent = `🌙 GECE — ${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`; timeBox.style.borderColor = '#ef4444'; }
+      if (timeBox) {
+        timeBox.textContent = `🌙 GECE — ${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`;
+        timeBox.style.borderColor = '#ef4444';
+        timeBox.style.color = '#fca5a5';
+      }
       scene.background.setHex(0x090d16); scene.fog.color.setHex(0x090d16); sunLight.intensity = 0.25; hemiLight.intensity = 0.35;
     }
 
     if (invulnTimer > 0) invulnTimer--;
     if (hunger > 0) hunger = Math.max(0, hunger - dt * 0.2);
 
-    // Konuşma baloncuğu süresi dolunca sadece ismi göster
     if (myChatBubbleTimer > 0) {
       myChatBubbleTimer--;
-      if (myChatBubbleTimer === 0 && myChatBubbleText) {
-        setMySpeechBubble('');
-      }
+      if (myChatBubbleTimer === 0 && myChatBubbleText) setMySpeechBubble('');
     }
 
-    // Oyuncu Hareketi
     let inX = moveVec.x, inZ = moveVec.z;
     if (keys['KeyA'] || keys['ArrowLeft']) inX -= 1;
     if (keys['KeyD'] || keys['ArrowRight']) inX += 1;
@@ -1149,7 +1347,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       }
     }
 
-    // Yerçekimi ve Çok Katmanlı Zemin Yüksekliği
     playerPos.y += velY;
     let highestGround = depthMin;
     for (let y = Math.floor(playerPos.y + 0.6); y >= depthMin; y--) {
@@ -1160,21 +1357,18 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     if (playerPos.y > highestGround) { velY -= 0.012; onGround = false; }
     else { playerPos.y = highestGround; velY = 0; onGround = true; }
 
-    // 1. Şahıs vs 3. Şahıs (Zoom In / Zoom Out) Kamera Güncellemesi
     localHero.position.copy(playerPos);
     localHero.rotation.y = camYaw;
 
     if (zoomDistance < 1.0) {
-      // 1. Şahıs (Gözden)
-      localHero.visible = false; localHero.traverse(o => { o.frustumCulled = false; });
-      handItem.visible = true;
+      localHero.visible = false;
+      handGroup.visible = true;
       camera.position.set(playerPos.x, playerPos.y + 1.65, playerPos.z);
       camera.rotation.y = camYaw;
       camera.rotation.x = camPitch;
     } else {
-      // 3. Şahıs (Karakter ve Kafasındaki Konuşma Baloncuğu Görünür)
       localHero.visible = true;
-      handItem.visible = false;
+      handGroup.visible = false;
       const offsetX = Math.sin(camYaw) * zoomDistance * Math.cos(camPitch * 0.6);
       const offsetZ = Math.cos(camYaw) * zoomDistance * Math.cos(camPitch * 0.6);
       const offsetY = 1.8 + Math.sin(-camPitch) * zoomDistance * 0.7;
@@ -1182,7 +1376,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       camera.lookAt(playerPos.x, playerPos.y + 1.35, playerPos.z);
     }
 
-    // Multiplayer Konum Gönderimi & Diğer Oyuncuların Akıcı Hareketi
     mpSyncTimer++;
     if (mpChannel && mpSyncTimer % 8 === 0) {
       mpChannel.send({
@@ -1205,17 +1398,35 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       rp.mesh.rotation.y = rp.targetYaw;
     }
 
-    // Hayvanlar & Gece Canavarları
+    // Hayvan Yürüme & Bacak Animasyonu
     animals.forEach(a => {
       a.userData.timer--;
+      a.userData.walkCycle += 0.14;
       if (a.userData.timer <= 0) { a.userData.timer = 100; a.userData.dirX = (Math.random() - 0.5) * 0.02; a.userData.dirZ = (Math.random() - 0.5) * 0.02; }
       a.position.x = THREE.MathUtils.clamp(a.position.x + a.userData.dirX, -gridRadius + 2, gridRadius - 2);
       a.position.z = THREE.MathUtils.clamp(a.position.z + a.userData.dirZ, -gridRadius + 2, gridRadius - 2);
       a.rotation.y = Math.atan2(a.userData.dirX, a.userData.dirZ);
+
+      if (a.userData.legs) {
+        a.userData.legs.forEach((leg, idx) => {
+          leg.rotation.x = Math.sin(a.userData.walkCycle + (idx % 2 === 0 ? 0 : Math.PI)) * 0.45;
+        });
+      }
     });
 
+    // Gece Yaratıkları Animasyon ve Menzilli Saldırı
     for (let i = zombies.length - 1; i >= 0; i--) {
       const z = zombies[i];
+      z.userData.walkCycle += 0.16;
+
+      if (z.userData.isGhost) {
+        // Hayalet havada süzülür
+        z.position.y = 0.8 + Math.sin(z.userData.walkCycle) * 0.25;
+      } else if (z.userData.legL && z.userData.legR) {
+        z.userData.legL.rotation.x = Math.sin(z.userData.walkCycle) * 0.55;
+        z.userData.legR.rotation.x = -Math.sin(z.userData.walkCycle) * 0.55;
+      }
+
       const toP = new THREE.Vector3().subVectors(playerPos, z.position).setY(0);
       const dist = toP.length();
       if (dist <= 10.5) {
@@ -1280,4 +1491,3 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     renderer.dispose();
   };
 }
-
