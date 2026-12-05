@@ -379,8 +379,11 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
 
   function removeVoxelBlock(mesh) {
     if (!mesh || mesh.userData.isBedrock) return false;
-    const k = keyOf(mesh.position.x, mesh.position.y, mesh.position.z);
+    const bx = mesh.position.x, by = mesh.position.y, bz = mesh.position.z;
+    const k = keyOf(bx, by, bz);
+    minedCoords.add(k);
     blockMap.delete(k);
+    revealUndergroundAt(bx, by, bz);
     const idx = worldBlocks.indexOf(mesh);
     if (idx !== -1) worldBlocks.splice(idx, 1);
     scene.remove(mesh);
@@ -388,56 +391,63 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   }
 
   // =========================================================================
-  // GENİŞ ÇOK KATMANLI ARAZİ, TEPELER, NEHİR, GÖL VE ORMAN İNŞASI
+  // YÜKSEK PERFORMANSLI ÇOK KATMANLI ARAZİ (KAZDIKÇA ALT KATMAN AÇILIR)
   // =========================================================================
-  const gridRadius = isPS4 ? 24 : 42; // 84x84 Geniş Voksel Dünya!
-  const depthMin = isPS4 ? -2 : -3;
+  const gridRadius = isPS4 ? 20 : 32;
+  const depthMin = -4;
+  const minedCoords = new Set();
+
+  function revealUndergroundAt(bx, by, bz) {
+    const dirs = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+    dirs.forEach(([dx, dy, dz]) => {
+      const nx = bx + dx, ny = by + dy, nz = bz + dz;
+      const k = keyOf(nx, ny, nz);
+      if (ny < depthMin || minedCoords.has(k) || blockMap.has(k)) return;
+      if (Math.abs(nx) > gridRadius || Math.abs(nz) > gridRadius) return;
+
+      if (ny === depthMin) {
+        addVoxelBlock(nx, ny, nz, 'stone', true);
+      } else if (ny <= -2) {
+        const oreRoll = Math.abs(Math.sin(nx * 12.9898 + nz * 78.233 + ny * 37.719));
+        if (oreRoll > 0.88) addVoxelBlock(nx, ny, nz, 'diamond', false);
+        else if (oreRoll > 0.78) addVoxelBlock(nx, ny, nz, 'lavastone', false);
+        else addVoxelBlock(nx, ny, nz, 'stone', false);
+      } else if (ny === -1) {
+        addVoxelBlock(nx, ny, nz, 'stone', false);
+      } else {
+        addVoxelBlock(nx, ny, nz, 'dirt', false);
+      }
+    });
+  }
 
   for (let x = -gridRadius; x <= gridRadius; x++) {
     for (let z = -gridRadius; z <= gridRadius; z++) {
-      // Kıvrımlı Nehir (x = sin(z * 0.14) * 7 - 12 civarı)
-      const riverCenter = Math.sin(z * 0.14) * 7 - 12;
+      const riverCenter = Math.sin(z * 0.14) * 6 - 10;
       const distToRiver = Math.abs(x - riverCenter);
+      const distToLake = Math.hypot(x - 16, z + 12);
 
-      // Doğu Gölü (merkezi x=20, z=-14, yarıçap 8)
-      const distToLake = Math.hypot(x - 20, z + 14);
-
-      if (distToRiver < 2.6 || distToLake < 7.5) {
-        // Su tabanı ve su katmanı
-        addVoxelBlock(x, -2, z, 'stone', true);
+      if (distToRiver < 2.4 || distToLake < 6.0) {
         addVoxelBlock(x, -1, z, 'sandstone', false);
         addVoxelBlock(x, 0, z, 'water', true);
         continue;
       }
 
-      // Kıyı şeridi kumtaşı
-      if (distToRiver < 4.2 || distToLake < 9.5) {
-        addVoxelBlock(x, -2, z, 'stone', true);
-        addVoxelBlock(x, -1, z, 'dirt', false);
+      if (distToRiver < 3.8 || distToLake < 7.8) {
         addVoxelBlock(x, 0, z, 'sandstone', false);
         continue;
       }
 
-      // Tepe Yüksekliği Hesabı
       let hillH = 0;
-      const hNoise = Math.sin(x * 0.12) * Math.cos(z * 0.12) + Math.sin((x + z) * 0.08);
-      if (Math.abs(x) > 8 || Math.abs(z) > 8) {
-        if (hNoise > 1.25) hillH = 3;
-        else if (hNoise > 0.85) hillH = 2;
-        else if (hNoise > 0.45) hillH = 1;
+      const hNoise = Math.sin(x * 0.13) * Math.cos(z * 0.13) + Math.sin((x + z) * 0.09);
+      if (Math.abs(x) > 7 || Math.abs(z) > 7) {
+        if (hNoise > 1.2) hillH = 3;
+        else if (hNoise > 0.8) hillH = 2;
+        else if (hNoise > 0.4) hillH = 1;
       }
 
-      // Yeraltı Katmanları (En alt anakaya, üstünde elmas/lavtaşı/taş, toprak, en üstte çimen)
-      addVoxelBlock(x, depthMin, z, 'stone', true);
-      for (let y = depthMin + 1; y < hillH; y++) {
-        if (y <= -1) {
-          const oreRoll = Math.abs(Math.sin(x * 12.9898 + z * 78.233 + y * 37.719));
-          if (oreRoll > 0.92) addVoxelBlock(x, y, z, 'diamond', false);
-          else if (oreRoll > 0.84) addVoxelBlock(x, y, z, 'lavastone', false);
-          else addVoxelBlock(x, y, z, 'stone', false);
-        } else {
-          addVoxelBlock(x, y, z, 'dirt', false);
-        }
+      // Sadece görünen yüzey ve tepe yan duvarlarını oluştur (Kazılınca alt katman otomatik doğar)
+      for (let y = 0; y < hillH; y++) {
+        addVoxelBlock(x, y, z, 'dirt', false);
       }
       addVoxelBlock(x, hillH, z, 'grass', false);
     }
@@ -483,7 +493,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   let zoomDistance = 0; // 0 = 1. Şahıs (Gözden), > 0.8 = 3. Şahıs (Karakter Görünür)
 
   const localHero = create3DAnimeCharacter(state.selectedChar, hasOverdrive, state.equippedOutfit, state.equippedWeapon);
-  localHero.visible = false;
+  localHero.visible = false; localHero.traverse(o => { o.frustumCulled = false; });
   scene.add(localHero);
 
   // Kendi Konuşma Baloncuğumuz (3. Şahıs Modunda Kafa Üstünde Görünür)
@@ -1156,7 +1166,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
 
     if (zoomDistance < 1.0) {
       // 1. Şahıs (Gözden)
-      localHero.visible = false;
+      localHero.visible = false; localHero.traverse(o => { o.frustumCulled = false; });
       handItem.visible = true;
       camera.position.set(playerPos.x, playerPos.y + 1.65, playerPos.z);
       camera.rotation.y = camYaw;
@@ -1270,3 +1280,4 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     renderer.dispose();
   };
 }
+
