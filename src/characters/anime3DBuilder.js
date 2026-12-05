@@ -1,32 +1,34 @@
 ﻿import * as THREE from 'three';
 import { OUTFITS, WEAPONS } from './animeRoster.js';
 
-export function create3DAnimeCharacter(charId, isOverdrive = false, equippedOutfitId = 'tunic', equippedWeaponId = 'katana') {
+export function create3DAnimeCharacter(charId, isOverdrive = false, equippedOutfitId = 'tunic', equippedWeaponId = 'katana', customLook = {}) {
   const group = new THREE.Group();
 
-  const hairColors = { akira: 0xdc2626, kuro: 0x0f172a, nova: 0xc026d3 };
-  const hairColor = hairColors[charId] || 0xdc2626;
+  const defaultHairColors = { akira: 0xdc2626, kuro: 0x0f172a, nova: 0xc026d3 };
+  const hairColor = customLook.hairColor || defaultHairColors[charId] || 0xdc2626;
 
   const outfit = OUTFITS.find(o => o.id === equippedOutfitId) || OUTFITS[0];
   const weapon = WEAPONS.find(w => w.id === equippedWeaponId) || WEAPONS[0];
   const activeWeaponColor = isOverdrive ? 0xffd700 : weapon.color;
+  const activeCapeColor = customLook.capeColor || outfit.capeColor;
+  const activeBodyColor = customLook.bodyColor || outfit.color;
 
-  // Gövde (Kuşanılan Kıyafet / Zırh Rengi)
+  // Gövde
   const body = new THREE.Mesh(
     new THREE.CylinderGeometry(0.28, 0.38, 0.95, 12),
-    new THREE.MeshStandardMaterial({ color: outfit.color, roughness: 0.3, metalness: outfit.shoulderPads ? 0.65 : 0.25 })
+    new THREE.MeshStandardMaterial({ color: activeBodyColor, roughness: 0.3, metalness: outfit.shoulderPads ? 0.65 : 0.25 })
   );
   body.position.y = 0.85;
   group.add(body);
 
-  // Zırh Göğüs Plakası & Omuzluklar (Zırh seçildiyse eklenir)
+  // Zırh Göğüs Plakası & Omuzluklar
   if (outfit.shoulderPads) {
     const chestPlate = new THREE.Mesh(
       new THREE.BoxGeometry(0.56, 0.45, 0.48),
-      new THREE.MeshStandardMaterial({ color: outfit.capeColor, metalness: 0.75, roughness: 0.2 })
+      new THREE.MeshStandardMaterial({ color: activeCapeColor, metalness: 0.75, roughness: 0.2 })
     );
     chestPlate.position.set(0, 1.05, 0);
-    const padL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: outfit.capeColor, metalness: 0.8 }));
+    const padL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: activeCapeColor, metalness: 0.8 }));
     padL.position.set(-0.42, 1.25, 0);
     const padR = padL.clone();
     padR.position.set(0.42, 1.25, 0);
@@ -36,7 +38,7 @@ export function create3DAnimeCharacter(charId, isOverdrive = false, equippedOutf
   // Dalgalanan Pelerin
   const cape = new THREE.Mesh(
     new THREE.BoxGeometry(0.58, 0.78, 0.08),
-    new THREE.MeshStandardMaterial({ color: outfit.capeColor, emissive: outfit.capeColor, emissiveIntensity: 0.3 })
+    new THREE.MeshStandardMaterial({ color: activeCapeColor, emissive: activeCapeColor, emissiveIntensity: 0.3 })
   );
   cape.position.set(0, 0.85, 0.26);
   cape.rotation.x = 0.25;
@@ -59,26 +61,41 @@ export function create3DAnimeCharacter(charId, isOverdrive = false, equippedOutf
   group.add(hairGroup);
 
   // Parlayan Gözler
-  const eyeMat = new THREE.MeshBasicMaterial({ color: activeWeaponColor });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: customLook.eyeColor || activeWeaponColor });
   const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
   eyeL.position.set(-0.11, 1.58, -0.28);
   const eyeR = eyeL.clone();
   eyeR.position.set(0.11, 1.58, -0.28);
   group.add(eyeL, eyeR);
 
-  // Bacaklar
+  // Hareketli Sol Kol
+  const leftArmPivot = new THREE.Group();
+  leftArmPivot.position.set(-0.42, 1.22, 0);
+  const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.16), new THREE.MeshStandardMaterial({ color: 0xffedd5 }));
+  leftArm.position.set(0, -0.22, 0);
+  leftArmPivot.add(leftArm);
+  group.add(leftArmPivot);
+
+  // Bacak Pivotları (Gerçekçi Yürüme Salınımı İçin)
   const legMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+  const leftLegPivot = new THREE.Group();
+  leftLegPivot.position.set(-0.14, 0.5, 0);
   const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.2), legMat);
-  leftLeg.position.set(-0.14, 0.25, 0);
-  const rightLeg = leftLeg.clone();
-  rightLeg.position.set(0.14, 0.25, 0);
-  group.add(leftLeg, rightLeg);
+  leftLeg.position.set(0, -0.25, 0);
+  leftLegPivot.add(leftLeg);
 
-  // Kuşanılan Silah Pivotu
+  const rightLegPivot = new THREE.Group();
+  rightLegPivot.position.set(0.14, 0.5, 0);
+  const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.2), legMat);
+  rightLeg.position.set(0, -0.25, 0);
+  rightLegPivot.add(rightLeg);
+  group.add(leftLegPivot, rightLegPivot);
+
+  // Sağ Kol & Kuşanılan Silah Pivotu
   const weaponPivot = new THREE.Group();
-  weaponPivot.position.set(0.44, 1.15, 0);
+  weaponPivot.position.set(0.44, 1.22, 0);
 
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.45, 0.16), new THREE.MeshStandardMaterial({ color: 0xffedd5 }));
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.48, 0.16), new THREE.MeshStandardMaterial({ color: 0xffedd5 }));
   arm.position.set(0, -0.15, -0.15);
   arm.rotation.x = Math.PI / 3;
   weaponPivot.add(arm);
@@ -119,6 +136,14 @@ export function create3DAnimeCharacter(charId, isOverdrive = false, equippedOutf
   auraRing.position.y = 0.02;
   group.add(auraRing);
 
-  group.userData = { weaponPivot, leftLeg, rightLeg, cape, auraRing, weaponColor: activeWeaponColor };
+  group.userData = {
+    weaponPivot,
+    leftArmPivot,
+    leftLeg: leftLegPivot,
+    rightLeg: rightLegPivot,
+    cape,
+    auraRing,
+    weaponColor: activeWeaponColor
+  };
   return group;
 }

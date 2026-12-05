@@ -3,6 +3,7 @@ import { DIFFICULTIES } from '../themes/eras.js';
 import { sound } from '../audio/soundEngine.js';
 import { isPS4 } from '../utils/ps4Compat.js';
 import { create3DAnimeCharacter } from '../characters/anime3DBuilder.js';
+import { OUTFITS, WEAPONS } from '../characters/animeRoster.js';
 import { supabase } from '../supabaseClient.js';
 
 function makeVoxelTex(baseHex, detailHex, pattern = 'noise') {
@@ -48,6 +49,7 @@ function makeVoxelTex(baseHex, detailHex, pattern = 'noise') {
 
 const BLOCK_DEFS = {
   grass:     { id: 'grass',     name: '🟩 Çimen',     tex: () => makeVoxelTex('#16a34a', '#15803d', 'noise'), solid: true },
+  leaves:    { id: 'leaves',    name: '🍃 Yaprak',    tex: () => makeVoxelTex('#22c55e', '#14532d', 'noise'), solid: true },
   dirt:      { id: 'dirt',      name: '🟫 Toprak',    tex: () => makeVoxelTex('#6b4226', '#4a2c18', 'noise'), solid: true },
   stone:     { id: 'stone',     name: '🪨 Taş',       tex: () => makeVoxelTex('#64748b', '#334155', 'noise'), solid: true },
   sandstone: { id: 'sandstone', name: '🟨 Kumtaşı',   tex: () => makeVoxelTex('#eab308', '#ca8a04', 'plank'), solid: true },
@@ -123,31 +125,42 @@ function createSpeechSprite(nickname, chatText = '') {
 }
 
 // =========================================================================
-// GERÇEKÇİ KOLLU, BACAKLI VE SURATLI HAYVAN & GECE YARATIĞI MODELLERİ
+// YÜZEN BALIK MODELİ (Nehir & Göllerde Yüzer)
 // =========================================================================
+function buildFishMesh() {
+  const group = new THREE.Group();
+  const colors = [0xf97316, 0x38bdf8, 0xfacc15, 0xf43f5e];
+  const col = colors[Math.floor(Math.random() * colors.length)];
+  const bodyMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, metalness: 0.3 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.52), bodyMat);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.22), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+  tail.position.z = -0.35;
+  const finL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.14), bodyMat);
+  finL.position.set(-0.16, -0.02, 0.04);
+  const finR = finL.clone();
+  finR.position.set(0.16, -0.02, 0.04);
+
+  group.add(body, tail, finL, finR);
+  group.userData = { tail };
+  return group;
+}
+
 function buildDetailedAnimalMesh(kind) {
   const group = new THREE.Group();
   const configs = {
-    cow:     { body: 0x5c3a21, spot: 0xf8fafc, head: 0x78350f, scale: 1.0, horn: true },
-    sheep:   { body: 0xf1f5f9, spot: 0xcbd5e1, head: 0x475569, scale: 0.88, horn: false },
-    chicken: { body: 0xffffff, spot: 0xfef08a, head: 0xffffff, scale: 0.58, comb: true }
+    cow:     { body: 0x5c3a21, head: 0x78350f, scale: 1.0, horn: true },
+    sheep:   { body: 0xf1f5f9, head: 0x475569, scale: 0.88, horn: false },
+    chicken: { body: 0xffffff, head: 0xffffff, scale: 0.58, comb: true }
   };
   const cfg = configs[kind] || configs.cow;
   const s = cfg.scale;
 
-  // Gövde
-  const torso = new THREE.Mesh(
-    new THREE.BoxGeometry(0.68 * s, 0.56 * s, 1.05 * s),
-    new THREE.MeshStandardMaterial({ color: cfg.body, roughness: 0.85 })
-  );
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68 * s, 0.56 * s, 1.05 * s), new THREE.MeshStandardMaterial({ color: cfg.body, roughness: 0.85 }));
   torso.position.y = 0.62 * s;
   group.add(torso);
 
-  // Kafa ve Surat (Gözler + Burun/Gaga + Kulak/Boynuz)
-  const head = new THREE.Mesh(
-    new THREE.BoxGeometry(0.46 * s, 0.44 * s, 0.46 * s),
-    new THREE.MeshStandardMaterial({ color: cfg.head })
-  );
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.46 * s, 0.44 * s, 0.46 * s), new THREE.MeshStandardMaterial({ color: cfg.head }));
   head.position.set(0, 0.88 * s, 0.62 * s);
   group.add(head);
 
@@ -161,11 +174,7 @@ function buildDetailedAnimalMesh(kind) {
     group.add(ew, ep);
   });
 
-  // Burun / Gaga
-  const snout = new THREE.Mesh(
-    new THREE.BoxGeometry(0.26 * s, 0.16 * s, 0.12 * s),
-    new THREE.MeshStandardMaterial({ color: cfg.comb ? 0xf59e0b : 0xfda4af })
-  );
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.26 * s, 0.16 * s, 0.12 * s), new THREE.MeshStandardMaterial({ color: cfg.comb ? 0xf59e0b : 0xfda4af }));
   snout.position.set(0, 0.80 * s, 0.88 * s);
   group.add(snout);
 
@@ -182,7 +191,6 @@ function buildDetailedAnimalMesh(kind) {
     group.add(comb);
   }
 
-  // 4 Hareketli Bacak
   const legGeo = new THREE.BoxGeometry(0.16 * s, 0.42 * s, 0.16 * s);
   const legMat = new THREE.MeshStandardMaterial({ color: cfg.head });
   const legs = [];
@@ -201,82 +209,47 @@ function buildDetailedMonsterMesh(monsterType) {
   const group = new THREE.Group();
 
   if (monsterType === 'ghost') {
-    // HAYALET (Yarı Saydam Süzülen Ruh, Kollar ve Parlayan Gözler)
-    const ghostMat = new THREE.MeshStandardMaterial({
-      color: 0xe0f2fe,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.55,
-      transparent: true,
-      opacity: 0.68
-    });
+    const ghostMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.55, transparent: true, opacity: 0.68 });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 1.25, 10), ghostMat);
     body.position.y = 1.15;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), ghostMat);
     head.position.y = 1.92;
-
     const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.65, 0.16), ghostMat);
-    armL.position.set(-0.46, 1.35, 0.22);
-    armL.rotation.x = -0.9;
-    const armR = armL.clone();
-    armR.position.set(0.46, 1.35, 0.22);
-
+    armL.position.set(-0.46, 1.35, 0.22); armL.rotation.x = -0.9;
+    const armR = armL.clone(); armR.position.set(0.46, 1.35, 0.22);
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
-    eyeL.position.set(-0.12, 1.95, 0.29);
-    const eyeR = eyeL.clone();
-    eyeR.position.set(0.12, 1.95, 0.29);
-
-    const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0x090d16 }));
-    mouth.position.set(0, 1.80, 0.30);
-
-    group.add(body, head, armL, armR, eyeL, eyeR, mouth);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat); eyeL.position.set(-0.12, 1.95, 0.29);
+    const eyeR = eyeL.clone(); eyeR.position.set(0.12, 1.95, 0.29);
+    group.add(body, head, armL, armR, eyeL, eyeR);
     group.userData = { armL, armR, legL: null, legR: null, isGhost: true };
     return group;
   }
 
   if (monsterType === 'skeleton') {
-    // İSKELET (Kemik Gövde, Kurukafa Suratı, İnce Kemik Kol & Bacaklar)
     const boneMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 });
     const ribMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1 });
-
     const spine = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.78, 0.18), boneMat);
     spine.position.y = 1.12;
     group.add(spine);
-
     for (let r = 0; r < 3; r++) {
       const rib = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.09, 0.32), ribMat);
       rib.position.set(0, 0.92 + r * 0.2, 0);
       group.add(rib);
     }
-
     const skull = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), boneMat);
     skull.position.y = 1.76;
     const socketMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
-    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.06), socketMat);
-    eyeL.position.set(-0.12, 1.80, 0.23);
-    const eyeR = eyeL.clone();
-    eyeR.position.set(0.12, 1.80, 0.23);
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.06), socketMat);
-    jaw.position.set(0, 1.62, 0.23);
-    group.add(skull, eyeL, eyeR, jaw);
-
-    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.12), boneMat);
-    armL.position.set(-0.38, 1.25, 0.28);
-    armL.rotation.x = -1.2;
-    const armR = armL.clone();
-    armR.position.set(0.38, 1.25, 0.28);
-
-    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.74, 0.13), boneMat);
-    legL.position.set(-0.15, 0.37, 0);
-    const legR = legL.clone();
-    legR.position.set(0.15, 0.37, 0);
-
-    group.add(armL, armR, legL, legR);
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.06), socketMat); eyeL.position.set(-0.12, 1.80, 0.23);
+    const eyeR = eyeL.clone(); eyeR.position.set(0.12, 1.80, 0.23);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.12), boneMat); armL.position.set(-0.38, 1.25, 0.28); armL.rotation.x = -1.2;
+    const armR = armL.clone(); armR.position.set(0.38, 1.25, 0.28);
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.74, 0.13), boneMat); legL.position.set(-0.15, 0.37, 0);
+    const legR = legL.clone(); legR.position.set(0.15, 0.37, 0);
+    group.add(skull, eyeL, eyeR, armL, armR, legL, legR);
     group.userData = { armL, armR, legL, legR, isGhost: false };
     return group;
   }
 
-  // YIRTIK KIYAFETLİ ZOMBİ (Yeşil Surat, İleri Uzanmış Kollar, Yırtık Pırtık Tişört & Pantolon)
   const skinMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.75 });
   const shirtMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.9 });
   const tornMat = new THREE.MeshStandardMaterial({ color: 0x365314 });
@@ -284,42 +257,21 @@ function buildDetailedMonsterMesh(monsterType) {
 
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.34), shirtMat);
   torso.position.y = 1.12;
-  // Yırtık kıyafet yamaları
-  const tear1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.36), tornMat);
-  tear1.position.set(-0.18, 0.95, 0);
-  const tear2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.36), tornMat);
-  tear2.position.set(0.2, 1.28, 0);
+  const tear1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.36), tornMat); tear1.position.set(-0.18, 0.95, 0);
+  const tear2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.36), tornMat); tear2.position.set(0.2, 1.28, 0);
   group.add(torso, tear1, tear2);
 
-  // Zombi Kafası & Suratı
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.52), skinMat);
   head.position.y = 1.78;
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.05), eyeMat);
-  eyeL.position.set(-0.13, 1.82, 0.25);
-  const eyeR = eyeL.clone();
-  eyeR.position.set(0.13, 1.82, 0.25);
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.05), new THREE.MeshBasicMaterial({ color: 0x1a2e05 }));
-  mouth.position.set(0, 1.65, 0.25);
-  group.add(head, eyeL, eyeR, mouth);
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.05), eyeMat); eyeL.position.set(-0.13, 1.82, 0.25);
+  const eyeR = eyeL.clone(); eyeR.position.set(0.13, 1.82, 0.25);
+  group.add(head, eyeL, eyeR);
 
-  // İleri Uzanmış Zombi Kolları (Yırtık kollu)
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.2), skinMat);
-  armL.position.set(-0.43, 1.28, 0.28);
-  armL.rotation.x = -1.35;
-  const sleeveL = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.28, 0.23), shirtMat);
-  sleeveL.position.set(0, 0.22, 0);
-  armL.add(sleeveL);
-
-  const armR = armL.clone();
-  armR.position.set(0.43, 1.28, 0.28);
-
-  // Yürüyen Bacaklar
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.74, 0.24), pantsMat);
-  legL.position.set(-0.16, 0.37, 0);
-  const legR = legL.clone();
-  legR.position.set(0.16, 0.37, 0);
-
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.2), skinMat); armL.position.set(-0.43, 1.28, 0.28); armL.rotation.x = -1.35;
+  const armR = armL.clone(); armR.position.set(0.43, 1.28, 0.28);
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.74, 0.24), pantsMat); legL.position.set(-0.16, 0.37, 0);
+  const legR = legL.clone(); legR.position.set(0.16, 0.37, 0);
   group.add(armL, armR, legL, legR);
   group.userData = { armL, armR, legL, legR, isGhost: false };
   return group;
@@ -364,7 +316,8 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         </div>
 
         <div style="pointer-events:auto; display:flex; gap:5px; flex-wrap:wrap;">
-          <button id="rb-cam-btn" style="padding:6px 10px; border-radius:8px; background:#312e81; border:1px solid #818cf8; color:#fff; font-weight:bold; cursor:pointer; font-size:0.78rem;">📷 1. Şahıs</button>
+          <button id="rb-cam-btn" style="padding:6px 10px; border-radius:8px; background:#312e81; border:1px solid #818cf8; color:#fff; font-weight:bold; cursor:pointer; font-size:0.78rem;">🎥 3. Şahıs</button>
+          <button id="rb-open-wardrobe" style="padding:6px 10px; border-radius:8px; background:#701a75; border:1px solid #f0abfc; color:#fff; font-weight:bold; cursor:pointer; font-size:0.78rem;">👕 Görünüm</button>
           <button id="rb-open-craft" style="padding:6px 10px; border-radius:8px; background:#b45309; border:1px solid #ffd700; color:#fff; font-weight:bold; cursor:pointer; font-size:0.78rem;">⚒️ Crafting</button>
           <button id="rb-eat-btn" style="padding:6px 10px; border-radius:8px; background:#15803d; border:1px solid #86efac; color:#fff; font-weight:bold; cursor:pointer; font-size:0.78rem;">🥩 Ye (<span id="inv-food">2</span>)</button>
         </div>
@@ -387,6 +340,47 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     <div style="align-self:center; text-align:center;">
       <div id="rb-toast" style="background:rgba(0,0,0,0.82); border:1px solid #ffd700; color:#ffd700; padding:4px 14px; border-radius:14px; font-size:0.82rem; font-weight:bold; margin-bottom:4px; opacity:0; transition:opacity 0.25s;"></div>
       <div style="font-size:28px; color:#ffffff; text-shadow:0 0 8px #000;">+</div>
+    </div>
+
+    <!-- KARAKTER GİYDİRME & GÖRÜNÜM ÖZELLEŞTİRME MENÜSÜ -->
+    <div id="rb-wardrobe-modal" style="display:none; pointer-events:auto; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:92%; max-width:480px; background:rgba(12,15,26,0.97); border:2px solid #e879f9; border-radius:16px; padding:16px; z-index:36; box-shadow:0 0 40px rgba(0,0,0,0.95);">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.15); padding-bottom:8px; margin-bottom:12px;">
+        <strong style="color:#f0abfc; font-size:1rem;">👕 Karakter Giydirme & Görünüm Özelleştirme</strong>
+        <button id="rb-close-wardrobe" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 10px; font-weight:bold; cursor:pointer;">✖</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px; font-size:0.82rem;">
+        <div>
+          <label style="color:#00f3ff; font-weight:bold;">💇 Saç Rengi Seç:</label>
+          <div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap;" id="wd-hair-list">
+            <button data-hair="0xdc2626" style="padding:6px 10px; border-radius:8px; background:#dc2626; color:#fff; border:2px solid #fff; font-weight:bold; cursor:pointer;">🔥 Kızıl</button>
+            <button data-hair="0x0284c7" style="padding:6px 10px; border-radius:8px; background:#0284c7; color:#fff; border:1px solid #fff; font-weight:bold; cursor:pointer;">❄️ Buz Mavi</button>
+            <button data-hair="0xc026d3" style="padding:6px 10px; border-radius:8px; background:#c026d3; color:#fff; border:1px solid #fff; font-weight:bold; cursor:pointer;">🌌 Galaksi</button>
+            <button data-hair="0xfacc15" style="padding:6px 10px; border-radius:8px; background:#ca8a04; color:#fff; border:1px solid #fff; font-weight:bold; cursor:pointer;">⚡ Altın Sarı</button>
+            <button data-hair="0x16a34a" style="padding:6px 10px; border-radius:8px; background:#16a34a; color:#fff; border:1px solid #fff; font-weight:bold; cursor:pointer;">🌿 Zümrüt</button>
+          </div>
+        </div>
+        <div>
+          <label style="color:#00f3ff; font-weight:bold;">🛡️ Kıyafet & Zırh Giydir:</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:5px;" id="wd-outfit-list">
+            ${OUTFITS.map(o => `<button data-wd-outfit="${o.id}" style="padding:7px; border-radius:8px; border:1px solid #00f3ff; background:#1e293b; color:#fff; font-weight:bold; cursor:pointer; text-align:left;">${o.name}</button>`).join('')}
+          </div>
+        </div>
+        <div>
+          <label style="color:#00f3ff; font-weight:bold;">⚔️ Silah Kuşan:</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:5px;" id="wd-weapon-list">
+            ${WEAPONS.map(w => `<button data-wd-weapon="${w.id}" style="padding:7px; border-radius:8px; border:1px solid #f43f5e; background:#1e293b; color:#fff; font-weight:bold; cursor:pointer; text-align:left;">${w.name}</button>`).join('')}
+          </div>
+        </div>
+        <div>
+          <label style="color:#00f3ff; font-weight:bold;">🦸 Pelerin Rengi:</label>
+          <div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap;" id="wd-cape-list">
+            <button data-cape="0x38bdf8" style="padding:6px 10px; border-radius:8px; background:#0284c7; color:#fff; border:1px solid #fff; cursor:pointer;">Gökyüzü</button>
+            <button data-cape="0xfacc15" style="padding:6px 10px; border-radius:8px; background:#ca8a04; color:#fff; border:1px solid #fff; cursor:pointer;">Kraliyet Altını</button>
+            <button data-cape="0xef4444" style="padding:6px 10px; border-radius:8px; background:#dc2626; color:#fff; border:1px solid #fff; cursor:pointer;">Kızıl Ejder</button>
+            <button data-cape="0x1e293b" style="padding:6px 10px; border-radius:8px; background:#0f172a; color:#fff; border:1px solid #fff; cursor:pointer;">Gölge Siyahı</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- DRAG & DROP 3x3 CRAFTING TABLE -->
@@ -557,7 +551,28 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     return true;
   }
 
+  // Ağaç Kesme & Devirme Fonksiyonu (Odun kırıldığında üstündeki tüm gövde ve yapraklar düşer!)
+  function chopTreeAt(x, y, z) {
+    let felledLogs = 0;
+    for (let upY = y + 1; upY <= y + 8; upY++) {
+      const above = blockMap.get(keyOf(x, upY, z));
+      if (above && (above.userData.typeId === 'wood' || above.userData.typeId === 'leaves')) {
+        if (above.userData.typeId === 'wood') felledLogs++;
+        removeVoxelBlock(above);
+      }
+      // Yaprak tacını da temizle
+      for (let lx = -1; lx <= 1; lx++) {
+        for (let lz = -1; lz <= 1; lz++) {
+          const leaf = blockMap.get(keyOf(x + lx, upY, z + lz));
+          if (leaf && leaf.userData.typeId === 'leaves') removeVoxelBlock(leaf);
+        }
+      }
+    }
+    return felledLogs;
+  }
+
   // Çok Katmanlı Nehir, Göl, Tepe ve Orman Dünyası
+  const waterTiles = [];
   for (let x = -gridRadius; x <= gridRadius; x++) {
     for (let z = -gridRadius; z <= gridRadius; z++) {
       const riverCenter = Math.sin(z * 0.14) * 6 - 10;
@@ -567,6 +582,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       if (distToRiver < 2.4 || distToLake < 6.0) {
         addVoxelBlock(x, -1, z, 'sandstone', false);
         addVoxelBlock(x, 0, z, 'water', true);
+        waterTiles.push({ x, z });
         continue;
       }
       if (distToRiver < 3.8 || distToLake < 7.8) {
@@ -590,7 +606,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   addVoxelBlock(-2, 1, 5, 'torch', false);
   addVoxelBlock(2, 1, 5, 'torch', false);
 
-  const treeCount = isPS4 ? 22 : 46;
+  const treeCount = isPS4 ? 22 : 48;
   for (let t = 0; t < treeCount; t++) {
     const tx = Math.round((Math.random() - 0.5) * (gridRadius * 1.8));
     const tz = Math.round((Math.random() - 0.5) * (gridRadius * 1.8));
@@ -607,20 +623,37 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     for (let h = 1; h <= trunkH; h++) addVoxelBlock(tx, groundY + h, tz, 'wood', false);
     for (let lx = -1; lx <= 1; lx++) {
       for (let lz = -1; lz <= 1; lz++) {
-        addVoxelBlock(tx + lx, groundY + trunkH + 1, tz + lz, 'grass', false);
-        if (Math.abs(lx) + Math.abs(lz) <= 1) addVoxelBlock(tx + lx, groundY + trunkH + 2, tz + lz, 'grass', false);
+        addVoxelBlock(tx + lx, groundY + trunkH + 1, tz + lz, 'leaves', false);
+        if (Math.abs(lx) + Math.abs(lz) <= 1) addVoxelBlock(tx + lx, groundY + trunkH + 2, tz + lz, 'leaves', false);
       }
     }
   }
 
-  // Karakter ve Kamera Kurulumu
+  // =========================================================================
+  // NEHİR VE GÖLLERDE YÜZEN CANLI BALIKLAR
+  // =========================================================================
+  const fishes = [];
+  function spawnFish() {
+    if (waterTiles.length === 0) return;
+    const spot = waterTiles[Math.floor(Math.random() * waterTiles.length)];
+    const fMesh = buildFishMesh();
+    fMesh.position.set(spot.x, 0.12, spot.z);
+    fMesh.userData = { ...fMesh.userData, hp: 10, angle: Math.random() * Math.PI * 2, swimTick: Math.random() * 6 };
+    scene.add(fMesh);
+    fishes.push(fMesh);
+  }
+  for (let f = 0; f < (isPS4 ? 10 : 22); f++) spawnFish();
+
+  // =========================================================================
+  // KARAKTER MODELİ, GÖRÜNÜM ÖZELLEŞTİRME & 3. ŞAHIS VARSAYILAN KAMERA
+  // =========================================================================
   const playerPos = new THREE.Vector3(0, 1.0, 6);
   let camYaw = 0;
-  let camPitch = -0.15;
-  let zoomDistance = 0;
+  let camPitch = -0.18;
+  let zoomDistance = 5.2; // Karakterin hareketlerini ve silah/kazma savurmasını görmek için 3. şahıs başlar (tekerlekle 1. şahsa geçer)
 
-  const localHero = create3DAnimeCharacter(state.selectedChar, hasOverdrive, state.equippedOutfit, state.equippedWeapon);
-  localHero.visible = false;
+  const customLook = { hairColor: null, capeColor: null };
+  let localHero = create3DAnimeCharacter(state.selectedChar, hasOverdrive, state.equippedOutfit, state.equippedWeapon, customLook);
   localHero.traverse(o => { o.frustumCulled = false; });
   scene.add(localHero);
 
@@ -629,6 +662,16 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   let myNameSprite = createSpeechSprite(state.playerName, '');
   myNameSprite.position.set(0, 2.55, 0);
   localHero.add(myNameSprite);
+
+  function rebuildLocalHero() {
+    scene.remove(localHero);
+    localHero = create3DAnimeCharacter(state.selectedChar, hasOverdrive, state.equippedOutfit, state.equippedWeapon, customLook);
+    localHero.traverse(o => { o.frustumCulled = false; });
+    myNameSprite = createSpeechSprite(state.playerName, myChatBubbleText);
+    myNameSprite.position.set(0, 2.55, 0);
+    localHero.add(myNameSprite);
+    scene.add(localHero);
+  }
 
   function setMySpeechBubble(text) {
     myChatBubbleText = text;
@@ -639,16 +682,13 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     localHero.add(myNameSprite);
   }
 
-  // 1. Şahıs Sağ El: Varsayılan Tahta Kılıç / Tahta Kazma / Seçili Blok
+  // 1. Şahıs Sağ El Aleti
   const handGroup = new THREE.Group();
   handGroup.position.set(0.52, -0.36, -0.78);
-
   const woodSwordMesh = new THREE.Group();
   const swBlade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.14), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
   swBlade.position.y = 0.25;
-  const swGuard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.16), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
-  swGuard.position.y = -0.12;
-  woodSwordMesh.add(swBlade, swGuard);
+  woodSwordMesh.add(swBlade);
   woodSwordMesh.rotation.x = -0.35;
 
   const woodPickMesh = new THREE.Group();
@@ -661,7 +701,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
 
   const handBlockMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), blockMaterials.brick);
   handBlockMesh.visible = false;
-
   handGroup.add(woodSwordMesh, woodPickMesh, handBlockMesh);
   camera.add(handGroup);
   scene.add(camera);
@@ -680,7 +719,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
 
   document.getElementById('rb-cam-btn').onclick = (e) => {
     e.stopPropagation();
-    zoomDistance = zoomDistance < 1.0 ? 5.5 : 0;
+    zoomDistance = zoomDistance < 1.0 ? 5.2 : 0;
     updateCameraModeBtn();
   };
 
@@ -690,24 +729,28 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     updateCameraModeBtn();
   }, { passive: false });
 
-  // =========================================================================
-  // VARSAYILAN EKİPMANLAR (TAHTA KILIÇ & TAHTA KAZMA) VE ENVANTER
-  // =========================================================================
+  // Görünüm & Giydirme Menüsü Olayları
+  const wardrobeModal = document.getElementById('rb-wardrobe-modal');
+  document.getElementById('rb-open-wardrobe').onclick = (e) => { e.stopPropagation(); wardrobeModal.style.display = 'block'; };
+  document.getElementById('rb-close-wardrobe').onclick = () => { wardrobeModal.style.display = 'none'; };
+
+  wardrobeModal.querySelectorAll('[data-hair]').forEach(btn => {
+    btn.onclick = () => { customLook.hairColor = parseInt(btn.dataset.hair, 16); sound.playCoin(); rebuildLocalHero(); };
+  });
+  wardrobeModal.querySelectorAll('[data-cape]').forEach(btn => {
+    btn.onclick = () => { customLook.capeColor = parseInt(btn.dataset.cape, 16); sound.playCoin(); rebuildLocalHero(); };
+  });
+  wardrobeModal.querySelectorAll('[data-wd-outfit]').forEach(btn => {
+    btn.onclick = () => { state.equippedOutfit = btn.dataset.wdOutfit; sound.playHit(2); rebuildLocalHero(); };
+  });
+  wardrobeModal.querySelectorAll('[data-wd-weapon]').forEach(btn => {
+    btn.onclick = () => { state.equippedWeapon = btn.dataset.wdWeapon; sound.playLaser(); rebuildLocalHero(); };
+  });
+
+  // Envanter & Crafting
   const inv = {
-    woodSword: 1,
-    woodPick: 1,
-    brick: 6,
-    plank: 6,
-    wood: 6,
-    stone: 6,
-    dirt: 8,
-    sandstone: 2,
-    diamond: 0,
-    lavastone: 0,
-    glass: 2,
-    torch: 4,
-    rod: 0,
-    food: 2
+    woodSword: 1, woodPick: 1, brick: 6, plank: 6, wood: 6, stone: 6, dirt: 8,
+    sandstone: 2, diamond: 0, lavastone: 0, glass: 2, torch: 4, rod: 0, food: 2
   };
   const equippedArmor = { helmet: false, chestplate: false, leggings: false, boots: false };
   const tools = { woodSword: true, woodPick: true, pickaxe: false, sword: false };
@@ -717,8 +760,9 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   let hp = 100, maxHp = 100, hunger = 100;
   let powerLevel = hasOverdrive ? 3 : 1;
   let armorPoints = 0;
-  let swordDamage = hasOverdrive ? 38 : 18; // Varsayılan Tahta Kılıç hasarı dahil
+  let swordDamage = hasOverdrive ? 38 : 18;
   let score = 0, invulnTimer = 0, isGameOver = false;
+  let heroSwingTimer = 0, walkAnimTick = 0;
 
   const craftGrid = Array(9).fill(null);
   let draggedMat = null;
@@ -772,12 +816,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       el.onclick = () => {
         if ((inv[mat] || 0) <= 0) return;
         const emptyIdx = craftGrid.findIndex(x => x === null);
-        if (emptyIdx !== -1) {
-          inv[mat]--;
-          craftGrid[emptyIdx] = mat;
-          renderCraftingModal();
-          updateHud();
-        }
+        if (emptyIdx !== -1) { inv[mat]--; craftGrid[emptyIdx] = mat; renderCraftingModal(); updateHud(); }
       };
     });
 
@@ -794,21 +833,10 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         e.preventDefault();
         if (draggedMat && (inv[draggedMat] || 0) > 0) {
           if (craftGrid[idx]) inv[craftGrid[idx]]++;
-          inv[draggedMat]--;
-          craftGrid[idx] = draggedMat;
-          draggedMat = null;
-          renderCraftingModal();
-          updateHud();
+          inv[draggedMat]--; craftGrid[idx] = draggedMat; draggedMat = null; renderCraftingModal(); updateHud();
         }
       };
-      cellEl.onclick = () => {
-        if (craftGrid[idx]) {
-          inv[craftGrid[idx]]++;
-          craftGrid[idx] = null;
-          renderCraftingModal();
-          updateHud();
-        }
-      };
+      cellEl.onclick = () => { if (craftGrid[idx]) { inv[craftGrid[idx]]++; craftGrid[idx] = null; renderCraftingModal(); updateHud(); } };
     });
 
     const matched = CRAFT_RECIPES.find(r => r.match(craftGrid));
@@ -823,20 +851,16 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       execBtn.style.opacity = '1';
       execBtn.onclick = () => {
         craftGrid.fill(null);
-        if (matched.outType === 'block') {
-          inv[matched.outKey] = (inv[matched.outKey] || 0) + matched.count;
-          lastPlacedBlockSlot = matched.outKey;
-        } else if (matched.outType === 'tool') {
+        if (matched.outType === 'block') { inv[matched.outKey] = (inv[matched.outKey] || 0) + matched.count; lastPlacedBlockSlot = matched.outKey; }
+        else if (matched.outType === 'tool') {
           if (matched.outKey === 'rod') inv.rod += 1;
           if (matched.outKey === 'pickaxe') { tools.pickaxe = true; powerLevel += 2; }
           if (matched.outKey === 'sword') { tools.sword = true; swordDamage += 30; powerLevel += 3; }
-        } else if (matched.outType === 'armor') {
-          if (!equippedArmor[matched.outKey]) {
-            equippedArmor[matched.outKey] = true;
-            const bonusHp = matched.outKey === 'chestplate' ? 35 : (matched.outKey === 'leggings' ? 25 : 15);
-            const bonusDef = matched.outKey === 'chestplate' ? 3 : (matched.outKey === 'leggings' ? 2 : 1);
-            maxHp += bonusHp; hp = maxHp; armorPoints += bonusDef; powerLevel += 2;
-          }
+        } else if (matched.outType === 'armor' && !equippedArmor[matched.outKey]) {
+          equippedArmor[matched.outKey] = true;
+          const bonusHp = matched.outKey === 'chestplate' ? 35 : (matched.outKey === 'leggings' ? 25 : 15);
+          const bonusDef = matched.outKey === 'chestplate' ? 3 : (matched.outKey === 'leggings' ? 2 : 1);
+          maxHp += bonusHp; hp = maxHp; armorPoints += bonusDef; powerLevel += 2;
         }
         sound.playWin();
         showToast(`✨ ÜRETİLDİ: ${matched.name}`);
@@ -851,22 +875,14 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     }
   }
 
-  document.getElementById('rb-open-craft').onclick = (e) => {
-    e.stopPropagation();
-    renderCraftingModal();
-    document.getElementById('rb-craft-modal').style.display = 'block';
-  };
+  document.getElementById('rb-open-craft').onclick = (e) => { e.stopPropagation(); renderCraftingModal(); document.getElementById('rb-craft-modal').style.display = 'block'; };
   document.getElementById('rb-close-craft').onclick = () => {
-    for (let i = 0; i < 9; i++) {
-      if (craftGrid[i]) { inv[craftGrid[i]]++; craftGrid[i] = null; }
-    }
+    for (let i = 0; i < 9; i++) { if (craftGrid[i]) { inv[craftGrid[i]]++; craftGrid[i] = null; } }
     document.getElementById('rb-craft-modal').style.display = 'none';
     updateHud();
   };
   document.getElementById('craft-clear-grid').onclick = () => {
-    for (let i = 0; i < 9; i++) {
-      if (craftGrid[i]) { inv[craftGrid[i]]++; craftGrid[i] = null; }
-    }
+    for (let i = 0; i < 9; i++) { if (craftGrid[i]) { inv[craftGrid[i]]++; craftGrid[i] = null; } }
     renderCraftingModal();
     updateHud();
   };
@@ -884,7 +900,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
 
   document.getElementById('rb-eat-btn').onclick = (e) => {
     e.stopPropagation();
-    if (inv.food <= 0) { showToast('⚠️ Çantada gıda yok! Hayvan avla veya olta ile balık tut.'); return; }
+    if (inv.food <= 0) { showToast('⚠️ Çantada gıda yok! Hayvan avla veya balık tut.'); return; }
     inv.food--;
     hunger = Math.min(100, hunger + 35);
     hp = Math.min(maxHp, hp + 30);
@@ -893,14 +909,11 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     updateHud();
   };
 
-  // =========================================================================
-  // ANATOMİK HAYVANLAR & 3 TÜR GECE YARATIĞI (ZOMBİ, İSKELET, HAYALET)
-  // =========================================================================
+  // Hayvanlar & Gece Yaratıkları
   const animals = [];
   function spawnAnimal() {
     const kinds = ['cow', 'sheep', 'chicken'];
-    const kind = kinds[Math.floor(Math.random() * kinds.length)];
-    const aGroup = buildDetailedAnimalMesh(kind);
+    const aGroup = buildDetailedAnimalMesh(kinds[Math.floor(Math.random() * kinds.length)]);
     aGroup.position.set((Math.random() - 0.5) * (gridRadius * 1.4), 0.5, (Math.random() - 0.5) * (gridRadius * 1.4));
     aGroup.userData = { ...aGroup.userData, hp: 20, dirX: 0.015, dirZ: 0.015, timer: 80, walkCycle: Math.random() * 6 };
     scene.add(aGroup);
@@ -913,44 +926,25 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     const mTypes = ['zombie', 'skeleton', 'ghost'];
     const mType = mTypes[Math.floor(Math.random() * mTypes.length)];
     const zGroup = buildDetailedMonsterMesh(mType);
-
     const ang = Math.random() * Math.PI * 2;
     zGroup.position.set(
       THREE.MathUtils.clamp(playerPos.x + Math.cos(ang) * 18, -gridRadius + 2, gridRadius - 2),
       0.5,
       THREE.MathUtils.clamp(playerPos.z + Math.sin(ang) * 18, -gridRadius + 2, gridRadius - 2)
     );
-    zGroup.userData = {
-      ...zGroup.userData,
-      monsterType: mType,
-      hp: (mType === 'ghost' ? 32 : (mType === 'skeleton' ? 38 : 48)) * diff.speedMult,
-      speed: (mType === 'ghost' ? 0.025 : 0.021) * diff.speedMult,
-      atkTimer: 50,
-      walkCycle: Math.random() * 6
-    };
+    zGroup.userData = { ...zGroup.userData, monsterType: mType, hp: 42 * diff.speedMult, speed: 0.022 * diff.speedMult, atkTimer: 50, walkCycle: Math.random() * 6 };
     scene.add(zGroup);
     zombies.push(zGroup);
   }
 
-  // =========================================================================
-  // KÜRESEL ZAMAN SENKRONİZASYONU (TÜM OYUNCULAR İÇİN AYNI SAAT)
-  // =========================================================================
-  const DAY_DURATION = 180; // 3 Dakika Gündüz
-  const NIGHT_DURATION = 120; // 2 Dakika Gece
-  const FULL_CYCLE = DAY_DURATION + NIGHT_DURATION; // 300 Saniye Küresel Periyot
+  // Küresel Saat
+  const DAY_DURATION = 180, NIGHT_DURATION = 120, FULL_CYCLE = 300;
   let isNight = false;
+  function getSyncedCycleElapsed() { return (Date.now() / 1000) % FULL_CYCLE; }
 
-  function getSyncedCycleElapsed() {
-    // Evrensel Unix UTC saniyesine göre hesaplandığı için dünyadaki tüm oyuncular aynı saniyeyi görür
-    return (Date.now() / 1000) % FULL_CYCLE;
-  }
-
-  // =========================================================================
-  // MULTIPLAYER SENKRONİZASYON & CANLI SOHBET
-  // =========================================================================
+  // Multiplayer
   const remotePlayers = new Map();
   let mpChannel = null;
-
   function appendLiveChatFeed(sender, text) {
     const feed = document.getElementById('rb-live-chat-feed');
     if (!feed) return;
@@ -963,22 +957,14 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   }
 
   if (supabase) {
-    mpChannel = supabase.channel('rblocks_world_room', {
-      config: { presence: { key: state.playerName } }
-    });
-
+    mpChannel = supabase.channel('rblocks_world_room', { config: { presence: { key: state.playerName } } });
     mpChannel
       .on('presence', { event: 'sync' }, () => {
-        const presState = mpChannel.presenceState();
-        const activeNames = Object.keys(presState);
+        const activeNames = Object.keys(mpChannel.presenceState());
         const badge = document.getElementById('rb-online-badge');
         if (badge) badge.textContent = `🌐 Online Oyuncu: ${Math.max(1, activeNames.length)}`;
-
         for (const [rName, rObj] of remotePlayers.entries()) {
-          if (!activeNames.includes(rName)) {
-            scene.remove(rObj.mesh);
-            remotePlayers.delete(rName);
-          }
+          if (!activeNames.includes(rName)) { scene.remove(rObj.mesh); remotePlayers.delete(rName); }
         }
       })
       .on('broadcast', { event: 'player_move' }, ({ payload }) => {
@@ -1000,18 +986,9 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         if (!payload || payload.name === state.playerName) return;
         appendLiveChatFeed(payload.name, payload.text);
         const rp = remotePlayers.get(payload.name);
-        if (rp) {
-          rp.mesh.remove(rp.sprite);
-          rp.sprite = createSpeechSprite(payload.name, payload.text);
-          rp.sprite.position.set(0, 2.55, 0);
-          rp.mesh.add(rp.sprite);
-        }
+        if (rp) { rp.mesh.remove(rp.sprite); rp.sprite = createSpeechSprite(payload.name, payload.text); rp.sprite.position.set(0, 2.55, 0); rp.mesh.add(rp.sprite); }
       })
-      .subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
-          await mpChannel.track({ online_at: new Date().toISOString() });
-        }
-      });
+      .subscribe(async (status) => { if (status === 'SUBSCRIBED') await mpChannel.track({ online_at: new Date().toISOString() }); });
   }
 
   document.getElementById('rb-chat-form').onsubmit = async (e) => {
@@ -1019,36 +996,39 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     const input = document.getElementById('rb-chat-input');
     const msg = input.value.trim();
     if (!msg) return;
-    input.value = '';
-    input.blur();
-
+    input.value = ''; input.blur();
     appendLiveChatFeed(state.playerName, msg);
     setMySpeechBubble(msg);
-
-    if (mpChannel) {
-      await mpChannel.send({
-        type: 'broadcast',
-        event: 'player_chat',
-        payload: { name: state.playerName, text: msg }
-      });
-    }
+    if (mpChannel) await mpChannel.send({ type: 'broadcast', event: 'player_chat', payload: { name: state.playerName, text: msg } });
   };
 
   // =========================================================================
-  // SOL TIK KAZMA / SALDIRI & SAĞ TIK BLOK KOYMA / OLTA
+  // KAZMA, AĞAÇ KESME, BALIK TUTMA VE YARATIK SALDIRISI (1. & 3. ŞAHIS UYUMLU)
   // =========================================================================
   const raycaster = new THREE.Raycaster();
 
+  function getInteractionRay() {
+    // Karakterin göz hizasından tam ileriye ışın gönder (3. şahısta karakter vücuduna takılmaz!)
+    const origin = new THREE.Vector3(playerPos.x, playerPos.y + 1.5, playerPos.z);
+    const dir = new THREE.Vector3(
+      -Math.sin(camYaw) * Math.cos(camPitch),
+      Math.sin(camPitch),
+      -Math.cos(camYaw) * Math.cos(camPitch)
+    ).normalize();
+    raycaster.set(origin, dir);
+  }
+
   function mineOrAttack() {
     if (isGameOver) return;
+    heroSwingTimer = 14;
     handGroup.position.z = -1.1;
     handGroup.rotation.x = 0.55;
-    setTimeout(() => { handGroup.position.z = -0.78; handGroup.rotation.x = 0; }, 110);
+    setTimeout(() => { handGroup.position.z = -0.78; handGroup.rotation.x = 0; }, 120);
 
-    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-    const maxReach = zoomDistance + 6.5;
+    getInteractionRay();
+    const maxReach = 6.5;
 
-    // 1. Gece Canavarına Saldırı (Tahta veya Elmas Kılıç)
+    // 1. Gece Canavarına Saldırı
     const zHits = raycaster.intersectObjects(zombies, true);
     if (zHits.length > 0 && zHits[0].distance <= maxReach) {
       let targetZ = zHits[0].object;
@@ -1058,7 +1038,6 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         targetZ.userData.hp -= swordDamage;
         const push = new THREE.Vector3().subVectors(targetZ.position, playerPos).setY(0).normalize();
         targetZ.position.add(push.multiplyScalar(0.9));
-
         if (targetZ.userData.hp <= 0) {
           sound.playExplosion();
           scene.remove(targetZ);
@@ -1073,7 +1052,25 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       }
     }
 
-    // 2. Hayvan Avlama
+    // 2. Balık Yakalama (Su içindeki balıklara tıklayınca)
+    const fHits = raycaster.intersectObjects(fishes, true);
+    if (fHits.length > 0 && fHits[0].distance <= maxReach) {
+      let targetF = fHits[0].object;
+      while (targetF.parent && !fishes.includes(targetF)) targetF = targetF.parent;
+      if (fishes.includes(targetF)) {
+        sound.playCoin();
+        scene.remove(targetF);
+        fishes.splice(fishes.indexOf(targetF), 1);
+        inv.food += 2;
+        score += 30;
+        showToast('🐠 Taze Balık Yakalandı! (+2 Gıda)');
+        updateHud();
+        setTimeout(() => { if (!isGameOver) spawnFish(); }, 6000);
+        return;
+      }
+    }
+
+    // 3. Hayvan Avlama
     const aHits = raycaster.intersectObjects(animals, true);
     if (aHits.length > 0 && aHits[0].distance <= maxReach) {
       let targetA = aHits[0].object;
@@ -1095,16 +1092,31 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       }
     }
 
-    // 3. Blok Kazma (Varsayılan Tahta Kazma ile her zaman kazabilir)
+    // 4. Blok Kazma ve Ağaç Kesme
     const bHits = raycaster.intersectObjects(worldBlocks, false);
     if (bHits.length > 0 && bHits[0].distance <= maxReach) {
       const hitMesh = bHits[0].object;
       const bType = hitMesh.userData.typeId;
+      const hx = hitMesh.position.x, hy = hitMesh.position.y, hz = hitMesh.position.z;
+
       if (removeVoxelBlock(hitMesh)) {
         sound.playHit(2);
-        const yieldCount = tools.pickaxe ? 2 : 1;
-        inv[bType] = (inv[bType] || 0) + yieldCount;
-        score += 10 * diff.rewardMult;
+        if (bType === 'wood') {
+          // Ağaç gövdesi kesildiğinde üstündeki odunları da devir!
+          const extraLogs = chopTreeAt(hx, hy, hz);
+          const totalWood = (1 + extraLogs) * (tools.pickaxe ? 2 : 1);
+          inv.wood = (inv.wood || 0) + totalWood;
+          inv.food = (inv.food || 0) + 1;
+          score += 25 * diff.rewardMult;
+          showToast(`🪓 Ağaç Kesildi! (+${totalWood} Odun, +1 Elma)`);
+        } else if (bType === 'leaves') {
+          inv.wood = (inv.wood || 0) + 1;
+          score += 8;
+        } else {
+          const yieldCount = tools.pickaxe ? 2 : 1;
+          inv[bType] = (inv[bType] || 0) + yieldCount;
+          score += 10 * diff.rewardMult;
+        }
         updateHud();
       }
     }
@@ -1112,30 +1124,25 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
 
   function placeBlockOrFish() {
     if (isGameOver) return;
-    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-    const maxReach = zoomDistance + 7.0;
+    heroSwingTimer = 10;
+    getInteractionRay();
     const bHits = raycaster.intersectObjects(worldBlocks, false);
 
-    if (bHits.length > 0 && bHits[0].distance <= maxReach) {
+    if (bHits.length > 0 && bHits[0].distance <= 7.0) {
       const hit = bHits[0];
 
-      // Olta seçiliyse ve suya sağ tıklandıysa balık tut
       if (selectedSlot === 'rod' && hit.object.userData.typeId === 'water') {
         if ((inv.rod || 0) <= 0) { showToast('⚠️ Önce Crafting Table\'dan Olta üretmelisin!'); return; }
         sound.playCoin();
         inv.food += 2;
         score += 30;
-        showToast('🐟 Balık Tutuldu! (+2 Gıda Çantaya Eklendi)');
+        showToast('🎣 Olta ile Balık Tutuldu! (+2 Gıda)');
         updateHud();
         return;
       }
 
-      // Kılıç veya kazma seçiliyken sağ tık basılırsa en son seçili/mevcut bloğu koy
       const blockToPlace = blockMaterials[selectedSlot] ? selectedSlot : lastPlacedBlockSlot;
-      if ((inv[blockToPlace] || 0) <= 0) {
-        showToast('⚠️ Çantada yerleştirilecek blok kalmadı!');
-        return;
-      }
+      if ((inv[blockToPlace] || 0) <= 0) { showToast('⚠️ Çantada yerleştirilecek blok kalmadı!'); return; }
 
       const normal = hit.face.normal;
       const nx = Math.round(hit.object.position.x + normal.x);
@@ -1153,28 +1160,22 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     }
   }
 
-  // Fare Sol Tık = Kaz/Vur, Fare Sağ Tık = Blok Koy/Olta, Fare Sürükle = Kamera Döndür
+  // Fare Sol Tık = Kaz/Vur, Fare Sağ Tık = Blok Koy/Olta
   let isMouseDown = false, mouseMoved = false, prevMX = 0, prevMY = 0, downButton = 0;
 
   renderer.domElement.addEventListener('mousedown', (e) => {
     e.preventDefault();
-    isMouseDown = true;
-    mouseMoved = false;
-    downButton = e.button;
-    prevMX = e.clientX;
-    prevMY = e.clientY;
+    isMouseDown = true; mouseMoved = false; downButton = e.button; prevMX = e.clientX; prevMY = e.clientY;
   });
   renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
   window.addEventListener('mousemove', (e) => {
     if (!isMouseDown) return;
-    const dx = e.clientX - prevMX;
-    const dy = e.clientY - prevMY;
+    const dx = e.clientX - prevMX, dy = e.clientY - prevMY;
     if (Math.hypot(dx, dy) > 4) mouseMoved = true;
     camYaw -= dx * 0.0045;
     camPitch = THREE.MathUtils.clamp(camPitch - dy * 0.0045, -1.25, 1.25);
-    prevMX = e.clientX;
-    prevMY = e.clientY;
+    prevMX = e.clientX; prevMY = e.clientY;
   });
 
   window.addEventListener('mouseup', (e) => {
@@ -1204,9 +1205,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   joyZone.addEventListener('touchstart', (e) => {
     e.preventDefault(); e.stopPropagation();
     if (joyTouchId === null && e.changedTouches.length > 0) {
-      joyTouchId = e.changedTouches[0].identifier;
-      joyOx = e.changedTouches[0].clientX;
-      joyOy = e.changedTouches[0].clientY;
+      joyTouchId = e.changedTouches[0].identifier; joyOx = e.changedTouches[0].clientX; joyOy = e.changedTouches[0].clientY;
     }
   }, { passive: false });
 
@@ -1214,9 +1213,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     e.preventDefault();
     for (let i = 0; i < e.changedTouches.length; i++) {
       const t = e.changedTouches[i];
-      if (t.identifier !== joyTouchId && aimTouchId === null) {
-        aimTouchId = t.identifier; lastAx = t.clientX; lastAy = t.clientY;
-      }
+      if (t.identifier !== joyTouchId && aimTouchId === null) { aimTouchId = t.identifier; lastAx = t.clientX; lastAy = t.clientY; }
     }
   }, { passive: false });
 
@@ -1274,6 +1271,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
   let animId;
 
   updateHud();
+  updateCameraModeBtn();
 
   function animate() {
     if (isGameOver) return;
@@ -1283,7 +1281,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
     const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
 
-    // TÜM OYUNCULAR İÇİN KÜRESEL SENKRONİZE GECE / GÜNDÜZ SAATİ
+    // Küresel Senkronize Saat
     const cycleElapsed = getSyncedCycleElapsed();
     const timeBox = document.getElementById('rb-time-box');
     if (cycleElapsed < DAY_DURATION) {
@@ -1296,8 +1294,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       const rem = Math.ceil(DAY_DURATION - cycleElapsed);
       if (timeBox) {
         timeBox.textContent = `☀️ GÜNDÜZ — ${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`;
-        timeBox.style.borderColor = '#facc15';
-        timeBox.style.color = '#fef08a';
+        timeBox.style.borderColor = '#facc15'; timeBox.style.color = '#fef08a';
       }
       scene.background.setHex(0x60a5fa); scene.fog.color.setHex(0x60a5fa); sunLight.intensity = 1.4; hemiLight.intensity = 1.0;
     } else {
@@ -1305,14 +1302,12 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         isNight = true;
         sound.playExplosion();
         showToast('🌙 GECE BAŞLADI! Zombiler, İskeletler ve Hayaletler ortaya çıktı!');
-        spawnNightMonster();
-        spawnNightMonster();
+        spawnNightMonster(); spawnNightMonster();
       }
       const rem = Math.ceil(FULL_CYCLE - cycleElapsed);
       if (timeBox) {
         timeBox.textContent = `🌙 GECE — ${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`;
-        timeBox.style.borderColor = '#ef4444';
-        timeBox.style.color = '#fca5a5';
+        timeBox.style.borderColor = '#ef4444'; timeBox.style.color = '#fca5a5';
       }
       scene.background.setHex(0x090d16); scene.fog.color.setHex(0x090d16); sunLight.intensity = 0.25; hemiLight.intensity = 0.35;
     }
@@ -1325,6 +1320,7 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       if (myChatBubbleTimer === 0 && myChatBubbleText) setMySpeechBubble('');
     }
 
+    // Oyuncu Hareketi & Karakter Uzuv Animasyonu
     let inX = moveVec.x, inZ = moveVec.z;
     if (keys['KeyA'] || keys['ArrowLeft']) inX -= 1;
     if (keys['KeyD'] || keys['ArrowRight']) inX += 1;
@@ -1333,7 +1329,10 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
 
     const len = Math.hypot(inX, inZ);
     const moveSpd = equippedArmor.boots ? 0.16 : 0.13;
-    if (len > 0.05) {
+    const isMoving = len > 0.05;
+
+    if (isMoving) {
+      walkAnimTick += 0.24;
       const nx = inX / Math.max(1, len), nz = inZ / Math.max(1, len);
       const wx = (nx * Math.cos(camYaw) + nz * Math.sin(camYaw)) * moveSpd;
       const wz = (-nx * Math.sin(camYaw) + nz * Math.cos(camYaw)) * moveSpd;
@@ -1345,6 +1344,27 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
         playerPos.x = nextX;
         playerPos.z = nextZ;
       }
+
+      // Yürüme Kol/Bacak Salınımı
+      localHero.userData.leftLeg.rotation.x = Math.sin(walkAnimTick) * 0.65;
+      localHero.userData.rightLeg.rotation.x = -Math.sin(walkAnimTick) * 0.65;
+      if (localHero.userData.leftArmPivot) localHero.userData.leftArmPivot.rotation.x = -Math.sin(walkAnimTick) * 0.55;
+      localHero.userData.cape.rotation.x = 0.35 + Math.sin(walkAnimTick) * 0.15;
+    } else {
+      localHero.userData.leftLeg.rotation.x = THREE.MathUtils.lerp(localHero.userData.leftLeg.rotation.x, 0, 0.2);
+      localHero.userData.rightLeg.rotation.x = THREE.MathUtils.lerp(localHero.userData.rightLeg.rotation.x, 0, 0.2);
+      if (localHero.userData.leftArmPivot) localHero.userData.leftArmPivot.rotation.x = 0;
+    }
+
+    // Kılıç / Kazma Savurma Animasyonu (3. Şahıs Karakter Kolu Savurur)
+    if (heroSwingTimer > 0) {
+      heroSwingTimer--;
+      const progress = (14 - heroSwingTimer) / 14;
+      localHero.userData.weaponPivot.rotation.x = -Math.sin(progress * Math.PI) * 1.45;
+      localHero.userData.weaponPivot.rotation.y = Math.sin(progress * Math.PI) * 0.85;
+    } else {
+      localHero.userData.weaponPivot.rotation.x = isMoving ? Math.sin(walkAnimTick) * 0.35 : 0;
+      localHero.userData.weaponPivot.rotation.y = 0;
     }
 
     playerPos.y += velY;
@@ -1376,21 +1396,13 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       camera.lookAt(playerPos.x, playerPos.y + 1.35, playerPos.z);
     }
 
+    // Multiplayer Senkronizasyon
     mpSyncTimer++;
     if (mpChannel && mpSyncTimer % 8 === 0) {
       mpChannel.send({
         type: 'broadcast',
         event: 'player_move',
-        payload: {
-          name: state.playerName,
-          x: playerPos.x,
-          y: playerPos.y,
-          z: playerPos.z,
-          yaw: camYaw,
-          char: state.selectedChar,
-          outfit: state.equippedOutfit,
-          weapon: state.equippedWeapon
-        }
+        payload: { name: state.playerName, x: playerPos.x, y: playerPos.y, z: playerPos.z, yaw: camYaw, char: state.selectedChar, outfit: state.equippedOutfit, weapon: state.equippedWeapon }
       });
     }
     for (const rp of remotePlayers.values()) {
@@ -1398,7 +1410,22 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       rp.mesh.rotation.y = rp.targetYaw;
     }
 
-    // Hayvan Yürüme & Bacak Animasyonu
+    // Nehir & Göl Balıklarının Yüzmesi
+    fishes.forEach(f => {
+      f.userData.swimTick += 0.22;
+      if (f.userData.tail) f.userData.tail.rotation.y = Math.sin(f.userData.swimTick) * 0.45;
+      const nx = f.position.x + Math.sin(f.userData.angle) * 0.018;
+      const nz = f.position.z + Math.cos(f.userData.angle) * 0.018;
+      const tile = blockMap.get(keyOf(nx, 0, nz));
+      if (tile && tile.userData.typeId === 'water') {
+        f.position.x = nx; f.position.z = nz;
+      } else {
+        f.userData.angle += Math.PI * 0.75;
+      }
+      f.rotation.y = f.userData.angle;
+    });
+
+    // Hayvanların Yürümesi
     animals.forEach(a => {
       a.userData.timer--;
       a.userData.walkCycle += 0.14;
@@ -1406,23 +1433,17 @@ export function startRblocksCraft(mountId, state, onGameEnd) {
       a.position.x = THREE.MathUtils.clamp(a.position.x + a.userData.dirX, -gridRadius + 2, gridRadius - 2);
       a.position.z = THREE.MathUtils.clamp(a.position.z + a.userData.dirZ, -gridRadius + 2, gridRadius - 2);
       a.rotation.y = Math.atan2(a.userData.dirX, a.userData.dirZ);
-
       if (a.userData.legs) {
-        a.userData.legs.forEach((leg, idx) => {
-          leg.rotation.x = Math.sin(a.userData.walkCycle + (idx % 2 === 0 ? 0 : Math.PI)) * 0.45;
-        });
+        a.userData.legs.forEach((leg, idx) => { leg.rotation.x = Math.sin(a.userData.walkCycle + (idx % 2 === 0 ? 0 : Math.PI)) * 0.45; });
       }
     });
 
-    // Gece Yaratıkları Animasyon ve Menzilli Saldırı
+    // Gece Yaratıkları
     for (let i = zombies.length - 1; i >= 0; i--) {
       const z = zombies[i];
       z.userData.walkCycle += 0.16;
-
-      if (z.userData.isGhost) {
-        // Hayalet havada süzülür
-        z.position.y = 0.8 + Math.sin(z.userData.walkCycle) * 0.25;
-      } else if (z.userData.legL && z.userData.legR) {
+      if (z.userData.isGhost) z.position.y = 0.8 + Math.sin(z.userData.walkCycle) * 0.25;
+      else if (z.userData.legL && z.userData.legR) {
         z.userData.legL.rotation.x = Math.sin(z.userData.walkCycle) * 0.55;
         z.userData.legR.rotation.x = -Math.sin(z.userData.walkCycle) * 0.55;
       }
